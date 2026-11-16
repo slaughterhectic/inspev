@@ -1,0 +1,107 @@
+import { db } from "../../platform/db";
+import type { Inspector, InspectorWithAccess, NewInspector, UpdateInspector } from "@inspec/schema";
+
+/**
+ * Data-access layer for inspectors. Columns are aliased to camelCase so rows
+ * line up with the Inspector Zod schema with no mapping step (verified by
+ * inspector.repo.test.ts). CPF is required/unique — the dedup key.
+ *
+ * Reads return `InspectorWithAccess`: the device-pairing state (none/pending/
+ * active/revoked) is derived inline from enrollment_codes/device_tokens so the
+ * web directory can show each inspector's access at a glance.
+ */
+
+// Bare list — used in INSERT/UPDATE … RETURNING (single, unaliased table).
+const INSPECTOR_COLUMNS = `
+  id,
+  name,
+  cpf,
+  email,
+  created_at  as "createdAt",
+  updated_at  as "updatedAt"`;
+
+// Same columns qualified to `i` — the reads join a lateral aliased `at`, so bare
+// names like `id` would be ambiguous.
+const INSPECTOR_COLUMNS_Q = `
+  i.id,
+  i.name,
+  i.cpf,
+  i.email,
+  i.created_at as "createdAt",
+  i.updated_at as "updatedAt"`;
+
+// Correlated access state for a row aliased `i`. Active token wins; else a
+// still-valid unused QR is "pending"; else a past revocation/expiry is "revoked".
+const ACCESS_COLUMNS = `
+  at.expires_at   as "deviceExpiresAt",
+  at.last_seen_at as "deviceLastSeenAt",
+  at.created_at   as "devicePairedAt",
+  case
+    when at.id is not null then 'active'
+    when exists (
+      select 1 from enrollment_codes e
+      where e.inspector_id = i.id and e.used_at is null and e.expires_at > now()
+    ) then 'pending'
+    when exists (
+      select 1 from device_tokens d where d.inspector_id = i.id and d.revoked_at is not null
+    ) then 'revoked'
+    else 'none'
+  end as "accessStatus"`;
+
+const ACCESS_JOIN = `
+  left join lateral (
+    select id, expires_at, last_seen_at, created_at from device_tokens d
+    where d.inspector_id = i.id and d.revoked_at is null and d.expires_at > now()
+    order by d.created_at desc limit 1
+  ) at on true`;
+
+export async function listInspectors(): Promise<InspectorWithAccess[]> {
+  const sql = db();
+  return await sql`
+    select ${sql.unsafe(INSPECTOR_COLUMNS_Q)}, ${sql.unsafe(ACCESS_COLUMNS)}
+    from inspectors i
+    ${sql.unsafe(ACCESS_JOIN)}
+    order by i.name asc`;
+}
+
+export async function findInspector(id: string): Promise<InspectorWithAccess | null> {
+  const sql = db();
+  const [inspector] = await sql`
+    select ${sql.unsafe(INSPECTOR_COLUMNS_Q)}, ${sql.unsafe(ACCESS_COLUMNS)}
+    from inspectors i
+    ${sql.unsafe(ACCESS_JOIN)}
+    where i.id = ${id}`;
+  return inspector ?? null;
+}
+
+export async function insertInspector(input: NewInspector): Promise<Inspector> {
+  const sql = db();
+  const [inspector] = await sql`
+    insert into inspectors (name, cpf, email)
+    values (${input.name}, ${input.cpf}, ${input.email ?? null})
+    returning ${sql.unsafe(INSPECTOR_COLUMNS)}`;
+  return inspector;
+}
+
+/** Updates all editable fields. Returns null if the inspector doesn't exist. */
+export async function updateInspector(
+  id: string,
+  input: UpdateInspector,
+): Promise<Inspector | null> {
+  const sql = db();
+  const [inspector] = await sql`
+    update inspectors
+    set name = ${input.name},
+        cpf = ${input.cpf},
+        email = ${input.email ?? null}
+    where id = ${id}
+    returning ${sql.unsafe(INSPECTOR_COLUMNS)}`;
+  return inspector ?? null;
+}
+
+/** Deletes an inspector. Returns false if it didn't exist. */
+export async function deleteInspector(id: string): Promise<boolean> {
+  const sql = db();
+  const deleted = await sql`delete from inspectors where id = ${id} returning id`;
+  return deleted.length > 0;
+}

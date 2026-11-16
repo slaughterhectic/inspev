@@ -1,0 +1,24 @@
+{
+  "name": "inspec-monorepo",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "typecheck": "bun run --filter '*' typecheck",
+    "api": "bun --watch apps/api/src/index.ts",
+    "web": "bun run --filter '@inspec/web' dev",
+    "mobile": "bun scripts/start-mobile.ts"
+  },
+  "devDependencies": {
+    "typescript": "^5.6.0",
+    "@types/bun": "^1.3.0"
+  },
+  "overrides": {
+    "react": "19.1.0",
+    "react-dom": "19.1.0"
+  }
+}

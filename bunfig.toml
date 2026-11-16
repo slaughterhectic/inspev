@@ -1,0 +1,5 @@
+# Use a hoisted (npm-style flat) node_modules. React Native's Metro bundler and
+# Babel resolve modules with Node's require.resolve, which can't traverse Bun's
+# default isolated store — hoisting keeps apps/mobile bundleable.
+[install]
+linker = "hoisted"

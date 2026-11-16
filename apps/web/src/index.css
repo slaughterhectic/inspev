@@ -1,0 +1,164 @@
+@import "tailwindcss";
+
+/* IndiaGate Tech — dark brand. Tokens are full color values so `var(--x)` also
+   works in inline styles (e.g. the dashboard conic-gradient). */
+:root {
+  --radius: 0.875rem;
+
+  --cyan: hsl(187 95% 55%);
+  --violet: hsl(258 90% 66%);
+
+  --background: hsl(222 60% 8%);
+  --foreground: hsl(210 30% 96%);
+  --card: hsl(222 47% 12%);
+  --card-foreground: hsl(210 30% 95%);
+  --popover: hsl(222 47% 12%);
+  --popover-foreground: hsl(210 30% 96%);
+  --primary: hsl(187 95% 55%);
+  --primary-foreground: hsl(222 60% 9%);
+  --secondary: hsl(222 36% 17%);
+  --secondary-foreground: hsl(210 30% 95%);
+  --muted: hsl(222 30% 16%);
+  --muted-foreground: hsl(215 18% 66%);
+  --accent: hsl(222 36% 18%);
+  --accent-foreground: hsl(210 30% 95%);
+  --destructive: hsl(0 72% 58%);
+  --destructive-foreground: hsl(210 30% 98%);
+  --border: hsl(215 28% 22%);
+  --input: hsl(215 28% 22%);
+  --ring: hsl(187 95% 55%);
+
+  --conforme: hsl(142 65% 48%);
+  --atencao: hsl(38 92% 56%);
+  --nao-conforme: hsl(0 72% 58%);
+  --nao-se-aplica: hsl(215 16% 60%);
+
+  --gradient-accent: linear-gradient(135deg, hsl(187 95% 55%), hsl(258 90% 66%));
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+
+  --color-cyan: var(--cyan);
+  --color-violet: var(--violet);
+  --color-conforme: var(--conforme);
+  --color-atencao: var(--atencao);
+  --color-nao-conforme: var(--nao-conforme);
+  --color-nao-se-aplica: var(--nao-se-aplica);
+
+  --radius-sm: calc(var(--radius) - 6px);
+  --radius-md: calc(var(--radius) - 3px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+
+  --shadow-soft: 0 1px 2px rgb(0 0 0 / 0.4);
+  --shadow-card: 0 1px 2px rgb(0 0 0 / 0.4), 0 10px 30px -14px rgb(0 0 0 / 0.55);
+  --shadow-lift: 0 2px 6px rgb(0 0 0 / 0.45), 0 22px 44px -16px rgb(0 0 0 / 0.6);
+
+  --font-sans: "Manrope", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-display: "Sora", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+}
+
+* {
+  border-color: var(--color-border);
+}
+
+button:not(:disabled),
+[role="switch"]:not(:disabled),
+a {
+  cursor: pointer;
+}
+
+html {
+  scroll-behavior: smooth;
+  color-scheme: dark;
+}
+
+body {
+  margin: 0;
+  background-color: var(--color-background);
+  color: var(--color-foreground);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+}
+
+/* Subtle ambient aurora behind everything. */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(58% 44% at 50% 0%, hsl(187 80% 42% / 0.1), transparent 60%),
+    radial-gradient(40% 38% at 92% 88%, hsl(258 70% 55% / 0.08), transparent 60%);
+}
+
+h1,
+h2,
+h3,
+h4,
+h5,
+h6 {
+  font-family: var(--font-display);
+  letter-spacing: -0.02em;
+}
+
+::selection {
+  background: hsl(187 95% 55% / 0.28);
+}
+
+.font-display {
+  font-family: var(--font-display);
+}
+.glass {
+  background: hsl(222 47% 12% / 0.6);
+  backdrop-filter: blur(12px) saturate(140%);
+  -webkit-backdrop-filter: blur(12px) saturate(140%);
+  border: 1px solid hsl(0 0% 100% / 0.06);
+}
+.gradient-accent {
+  background: var(--gradient-accent);
+}
+.text-gradient {
+  background: var(--gradient-accent);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+@keyframes fade-in-up {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-in {
+  animation: fade-in-up 0.35s cubic-bezier(0.22, 1, 0.36, 1) both;
+}

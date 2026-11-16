@@ -1,0 +1,75 @@
+# Production stack, deployed by Coolify (resource `inspec-demo`, project
+# `production`). Coolify clones this repo, builds the api/web images from the
+# Dockerfiles below and puts its own Traefik in front — so there is no ECR, no
+# Caddy and no `ports:` here; the public entrypoint is the `SERVICE_FQDN_WEB_80`
+# magic variable, which Coolify resolves to https://inspec-demo.indiagate.tech.
+#
+# Build contexts are `..` because compose resolves them relative to this file
+# and both Dockerfiles need the monorepo root (workspace + @inspec/schema).
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: inspec
+      # Generated once by Coolify and persisted in the resource's env vars.
+      POSTGRES_PASSWORD: ${SERVICE_PASSWORD_POSTGRES}
+      POSTGRES_DB: inspec_db
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U inspec -d inspec_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  api:
+    build:
+      context: ..
+      dockerfile: apps/api/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+      DATABASE_HOST: postgres
+      DATABASE_PORT: 5432
+      DATABASE_NAME: inspec_db
+      DATABASE_USERNAME: inspec
+      DATABASE_PASSWORD: ${SERVICE_PASSWORD_POSTGRES}
+      PHOTO_DIR: /data/photos
+      # Embedded in the pairing QR so the phone knows where to reach the API.
+      # The SPA hits /api same-origin and nginx strips the prefix before
+      # proxying here, so the public API base is just <web fqdn>/api.
+      PUBLIC_API_URL: ${SERVICE_FQDN_WEB}/api
+    volumes:
+      - photos:/data/photos
+
+  web:
+    build:
+      context: ..
+      dockerfile: apps/web/Dockerfile
+      args:
+        # Vite inlines this at build time; same-origin through nginx.
+        VITE_API_URL: /api
+    restart: unless-stopped
+    depends_on:
+      - api
+    environment:
+      # Declares the public domain and tells Coolify's Traefik to route it to
+      # port 80 of this container. Editable in the Coolify UI.
+      SERVICE_FQDN_WEB_80: /
+    expose:
+      - "80"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost/ >/dev/null || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  pgdata:
+  photos:

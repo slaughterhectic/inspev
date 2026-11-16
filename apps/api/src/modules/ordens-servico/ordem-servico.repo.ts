@@ -1,0 +1,159 @@
+import { db } from "../../platform/db";
+import type { NewOrdemServico, OrdemServico, OrdemServicoSummary, UpdateOrdemServico } from "@inspec/schema";
+
+/**
+ * Data-access layer for service orders. Columns are aliased to camelCase so rows
+ * line up with the OrdemServico Zod schema with no mapping step (verified by
+ * ordem-servico.repo.test.ts). Reads return `OrdemServicoSummary`, joining the
+ * assigned inspector and chosen checklist names for the dashboard list.
+ */
+
+// Bare list — used in INSERT/UPDATE … RETURNING (single, unaliased table).
+const OS_COLUMNS = `
+  id,
+  numero,
+  status,
+  tipo_servico          as "tipoServico",
+  modalidade,
+  cliente_nome          as "clienteNome",
+  cliente_documento     as "clienteDocumento",
+  cliente_contato       as "clienteContato",
+  veiculo_placa         as "veiculoPlaca",
+  veiculo_chassi        as "veiculoChassi",
+  veiculo_descricao     as "veiculoDescricao",
+  inspetor_id           as "inspetorId",
+  checklist_template_id as "checklistTemplateId",
+  agendada_para         as "agendadaPara",
+  observacoes,
+  created_at            as "createdAt",
+  updated_at            as "updatedAt"`;
+
+// Same columns qualified to `o` — reads join inspectors/templates, so bare names
+// like `status` would be ambiguous.
+const OS_COLUMNS_Q = `
+  o.id,
+  o.numero,
+  o.status,
+  o.tipo_servico          as "tipoServico",
+  o.modalidade,
+  o.cliente_nome          as "clienteNome",
+  o.cliente_documento     as "clienteDocumento",
+  o.cliente_contato       as "clienteContato",
+  o.veiculo_placa         as "veiculoPlaca",
+  o.veiculo_chassi        as "veiculoChassi",
+  o.veiculo_descricao     as "veiculoDescricao",
+  o.inspetor_id           as "inspetorId",
+  o.checklist_template_id as "checklistTemplateId",
+  o.agendada_para         as "agendadaPara",
+  o.observacoes,
+  o.created_at            as "createdAt",
+  o.updated_at            as "updatedAt"`;
+
+const SUMMARY_JOIN = `
+  left join inspectors i on i.id = o.inspetor_id
+  left join checklist_templates t on t.id = o.checklist_template_id`;
+
+const SUMMARY_COLUMNS = `
+  i.name as "inspetorNome",
+  t.name as "checklistNome"`;
+
+export async function listOrdens(): Promise<OrdemServicoSummary[]> {
+  const sql = db();
+  return await sql`
+    select ${sql.unsafe(OS_COLUMNS_Q)}, ${sql.unsafe(SUMMARY_COLUMNS)}
+    from ordens_servico o
+    ${sql.unsafe(SUMMARY_JOIN)}
+    order by o.numero desc`;
+}
+
+export async function findOrdem(id: string): Promise<OrdemServicoSummary | null> {
+  const sql = db();
+  const [ordem] = await sql`
+    select ${sql.unsafe(OS_COLUMNS_Q)}, ${sql.unsafe(SUMMARY_COLUMNS)}
+    from ordens_servico o
+    ${sql.unsafe(SUMMARY_JOIN)}
+    where o.id = ${id}`;
+  return ordem ?? null;
+}
+
+/** The OSes an inspector should work on: assigned to them and not yet emitted. */
+export async function listAssignedTo(inspectorId: string): Promise<OrdemServicoSummary[]> {
+  const sql = db();
+  return await sql`
+    select ${sql.unsafe(OS_COLUMNS_Q)}, ${sql.unsafe(SUMMARY_COLUMNS)}
+    from ordens_servico o
+    ${sql.unsafe(SUMMARY_JOIN)}
+    where o.inspetor_id = ${inspectorId}
+      and o.status in ('atribuida','em_inspecao')
+    order by o.agendada_para asc nulls last, o.numero desc`;
+}
+
+export async function insertOrdem(input: NewOrdemServico): Promise<OrdemServico> {
+  const sql = db();
+  const [ordem] = await sql`
+    insert into ordens_servico (
+      status, tipo_servico, modalidade, cliente_nome, cliente_documento, cliente_contato,
+      veiculo_placa, veiculo_chassi, veiculo_descricao, inspetor_id, checklist_template_id,
+      agendada_para, observacoes
+    ) values (
+      ${input.status ?? "aberta"}, ${input.tipoServico}, ${input.modalidade ?? null}, ${input.clienteNome},
+      ${input.clienteDocumento ?? null}, ${input.clienteContato ?? null},
+      ${input.veiculoPlaca ?? null}, ${input.veiculoChassi ?? null}, ${input.veiculoDescricao ?? null},
+      ${input.inspetorId ?? null}, ${input.checklistTemplateId ?? null},
+      ${input.agendadaPara ?? null}, ${input.observacoes ?? null}
+    )
+    returning ${sql.unsafe(OS_COLUMNS)}`;
+  return ordem;
+}
+
+/**
+ * Updates the editable fields. Status is *not* one of them by default — it's
+ * system-managed (create/atribuir/…), so an edit preserves the current status
+ * unless one is explicitly passed (kept optional for admin/back-office tooling).
+ * Returns null if the OS doesn't exist.
+ */
+export async function updateOrdem(id: string, input: UpdateOrdemServico): Promise<OrdemServico | null> {
+  const sql = db();
+  const [ordem] = await sql`
+    update ordens_servico
+    set tipo_servico          = ${input.tipoServico},
+        modalidade            = ${input.modalidade ?? null},
+        cliente_nome          = ${input.clienteNome},
+        cliente_documento     = ${input.clienteDocumento ?? null},
+        cliente_contato       = ${input.clienteContato ?? null},
+        veiculo_placa         = ${input.veiculoPlaca ?? null},
+        veiculo_chassi        = ${input.veiculoChassi ?? null},
+        veiculo_descricao     = ${input.veiculoDescricao ?? null},
+        inspetor_id           = ${input.inspetorId ?? null},
+        checklist_template_id = ${input.checklistTemplateId ?? null},
+        agendada_para         = ${input.agendadaPara ?? null},
+        observacoes           = ${input.observacoes ?? null},
+        status                = coalesce(${input.status ?? null}, status)
+    where id = ${id}
+    returning ${sql.unsafe(OS_COLUMNS)}`;
+  return ordem ?? null;
+}
+
+/** Assigns the OS to an inspector with a checklist and moves it to `atribuida`. */
+export async function assignOrdem(
+  id: string,
+  inspetorId: string,
+  checklistTemplateId: string,
+): Promise<OrdemServico | null> {
+  const sql = db();
+  const [ordem] = await sql`
+    update ordens_servico
+    set inspetor_id           = ${inspetorId},
+        checklist_template_id = ${checklistTemplateId},
+        status                = 'atribuida'
+    where id = ${id}
+    returning ${sql.unsafe(OS_COLUMNS)}`;
+  return ordem ?? null;
+}
+
+/** Deletes an OS. Returns false if it didn't exist. */
+export async function deleteOrdem(id: string): Promise<boolean> {
+  const sql = db();
+  const deleted = await sql`delete from ordens_servico where id = ${id} returning id`;
+  return deleted.length > 0;
+}
