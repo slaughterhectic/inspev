@@ -4,7 +4,7 @@ import { cors } from "hono/cors";
 import { HTTPException } from "hono/http-exception";
 import { SCHEMA_VERSION, SCHEMA_VERSION_HEADER } from "@inspec/schema";
 import { schemaVersionGuard } from "./platform/schema-version";
-import { corsOrigins } from "./platform/config";
+import { isOriginAllowed } from "./platform/config";
 import { checklistRoutes } from "./modules/checklists";
 import { inspectorRoutes } from "./modules/inspectors";
 import { ordemServicoRoutes } from "./modules/ordens-servico";
@@ -23,7 +23,7 @@ const app = new Hono()
   .use(
     "*",
     cors({
-      origin: corsOrigins,
+      origin: (origin) => isOriginAllowed(origin) ?? undefined,
       allowHeaders: ["Content-Type", "Authorization", SCHEMA_VERSION_HEADER],
       allowMethods: ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
     }),

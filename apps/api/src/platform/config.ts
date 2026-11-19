@@ -1,5 +1,23 @@
 import { resolve } from "node:path";
 
+function parseDatabaseUrl(urlStr?: string) {
+  if (!urlStr) return null;
+  try {
+    const parsed = new URL(urlStr);
+    return {
+      host: parsed.hostname,
+      port: Number(parsed.port || 5432),
+      name: parsed.pathname.replace(/^\//, ""),
+      user: decodeURIComponent(parsed.username),
+      password: decodeURIComponent(parsed.password),
+    };
+  } catch {
+    return null;
+  }
+}
+
+const parsedDb = parseDatabaseUrl(process.env.DATABASE_URL);
+
 /**
  * Process configuration, read once at startup. Bun auto-loads `.env`.
  */
@@ -7,11 +25,11 @@ export const config = {
   port: Number(process.env.PORT ?? 3000),
   nodeEnv: process.env.NODE_ENV ?? "development",
   database: {
-    host: process.env.DATABASE_HOST ?? "localhost",
-    port: Number(process.env.DATABASE_PORT ?? 5432),
-    name: process.env.DATABASE_NAME ?? "inspec_db",
-    user: process.env.DATABASE_USERNAME ?? "inspec",
-    password: process.env.DATABASE_PASSWORD ?? "inspec_secret",
+    host: parsedDb?.host ?? process.env.DATABASE_HOST ?? "localhost",
+    port: parsedDb?.port ?? Number(process.env.DATABASE_PORT ?? 5432),
+    name: parsedDb?.name ?? process.env.DATABASE_NAME ?? "inspec_db",
+    user: parsedDb?.user ?? process.env.DATABASE_USERNAME ?? "inspec",
+    password: parsedDb?.password ?? process.env.DATABASE_PASSWORD ?? "inspec_secret",
   },
   // Directory on the app server where inspection photos are stored. Resolved to
   // an absolute path so it's independent of the process working directory.
@@ -31,11 +49,19 @@ export const config = {
 
 export const isProduction = config.nodeEnv === "production";
 
-/**
- * Allowed browser origins for CORS. Comma-separated in CORS_ORIGINS; defaults
- * to the local Vite dev server so `apps/web` works out of the box.
- */
-export const corsOrigins: string[] = (process.env.CORS_ORIGINS ?? "http://localhost:5173")
+const originPatterns = (process.env.CORS_ORIGINS ?? "http://localhost:5173,http://localhost:5174")
   .split(",")
   .map((o) => o.trim())
   .filter(Boolean);
+
+export function isOriginAllowed(origin: string): string | null {
+  if (!origin) return null;
+  for (const pattern of originPatterns) {
+    if (pattern === "*" || pattern === origin) return origin;
+    if (pattern.includes("*")) {
+      const regex = new RegExp(`^${pattern.replace(/\./g, "\\.").replace(/\*/g, ".*")}$`);
+      if (regex.test(origin)) return origin;
+    }
+  }
+  return null;
+}

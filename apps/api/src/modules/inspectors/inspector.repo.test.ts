@@ -24,6 +24,7 @@ test("read row carries derived access state", () => {
     accessStatus: "active",
     deviceExpiresAt: new Date(),
     deviceLastSeenAt: new Date(),
+    devicePairedAt: new Date(),
   };
   expect(() => InspectorWithAccess.parse(row)).not.toThrow();
 });
