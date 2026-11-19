@@ -1,0 +1,11 @@
+**/node_modules
+**/dist
+**/.expo
+.git
+.github
+*.log
+var
+apps/mobile
+.env
+.env.*
+/tmp

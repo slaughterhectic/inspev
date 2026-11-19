@@ -1,0 +1,160 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Alert, Pressable, StyleSheet, Text, View } from "react-native";
+import { SafeAreaProvider, useSafeAreaInsets } from "react-native-safe-area-context";
+import { Ionicons } from "@expo/vector-icons";
+import { useFonts, Sora_600SemiBold, Sora_700Bold } from "@expo-google-fonts/sora";
+import {
+  Manrope_400Regular,
+  Manrope_500Medium,
+  Manrope_600SemiBold,
+  Manrope_700Bold,
+} from "@expo-google-fonts/manrope";
+import { QueueScreen } from "./src/screens/QueueScreen";
+import { ScanOsScreen } from "./src/screens/ScanOsScreen";
+import { FillChecklistScreen } from "./src/screens/FillChecklistScreen";
+import { PairingScreen } from "./src/screens/PairingScreen";
+import { listDrafts } from "./src/lib/offline";
+import { useSync } from "./src/lib/useSync";
+import { useSession } from "./src/lib/useSession";
+import type { AuthFailure } from "./src/lib/api";
+import type { Session } from "./src/lib/session";
+import { colors, fonts } from "./src/theme";
+
+// A small hand-rolled route state machine (no navigation library) — this is
+// the exact pattern the sibling INSPEC project proved out for a 3-screen flow
+// (queue / scan / fill) plus pairing; it's simpler than wiring up
+// react-navigation for something this shallow.
+type Route = { name: "queue" } | { name: "scan" } | { name: "fill"; ordemServicoId: string; draftId?: string };
+
+/** Explains, on the pairing screen, why the app just locked the inspector out. */
+function lockoutNotice(reason: AuthFailure): string {
+  const why =
+    reason === "revoked"
+      ? "Seu acesso foi revogado pelo gestor."
+      : reason === "expired"
+        ? "Sua sessão expirou por inatividade."
+        : "Sua sessão não é mais válida.";
+  return `${why} Pareie novamente para continuar — suas inspeções pendentes continuam salvas.`;
+}
+
+export default function App() {
+  const { ready, session, refresh, signOut } = useSession();
+  const [notice, setNotice] = useState<string | null>(null);
+  const [fontsLoaded, fontError] = useFonts({
+    Sora_600SemiBold,
+    Sora_700Bold,
+    Manrope_400Regular,
+    Manrope_500Medium,
+    Manrope_600SemiBold,
+    Manrope_700Bold,
+  });
+
+  // A rejected token (revoked/expired) drops the app back to pairing and shows why.
+  const onRevoked = useCallback(
+    (reason: AuthFailure) => {
+      setNotice(lockoutNotice(reason));
+      void signOut();
+    },
+    [signOut],
+  );
+  const onPaired = useCallback(() => {
+    setNotice(null);
+    refresh();
+  }, [refresh]);
+  const onSignOut = useCallback(() => {
+    setNotice(null);
+    void signOut();
+  }, [signOut]);
+
+  if ((!fontsLoaded && !fontError) || !ready) {
+    return <View style={{ flex: 1, backgroundColor: colors.bg }} />;
+  }
+
+  return (
+    <SafeAreaProvider>
+      {session ? (
+        <MainApp session={session} onSignOut={onSignOut} onRevoked={onRevoked} />
+      ) : (
+        <PairingScreen notice={notice} onPaired={onPaired} />
+      )}
+    </SafeAreaProvider>
+  );
+}
+
+/** The paired experience: the queue self-syncs and a revoked token locks back out. */
+function MainApp({
+  session,
+  onSignOut,
+  onRevoked,
+}: {
+  session: Session;
+  onSignOut: () => void;
+  onRevoked: (reason: AuthFailure) => void;
+}) {
+  const [route, setRoute] = useState<Route>({ name: "queue" });
+  const sync = useSync(onRevoked);
+
+  // On launch, offer to resume an in-progress fill if there's exactly one —
+  // several just stay visible as "continue" rows on their OS cards in the queue.
+  const promptedDrafts = useRef(false);
+  useEffect(() => {
+    if (promptedDrafts.current) return;
+    promptedDrafts.current = true;
+    (async () => {
+      const drafts = await listDrafts();
+      if (drafts.length !== 1) return;
+      const { draft } = drafts[0]!;
+      Alert.alert(
+        "Retomar preenchimento?",
+        `Há uma inspeção em andamento${draft.vehiclePlate ? ` (${draft.vehiclePlate})` : ""}. Deseja continuar de onde parou?`,
+        [
+          { text: "Agora não", style: "cancel" },
+          {
+            text: "Retomar",
+            onPress: () => setRoute({ name: "fill", ordemServicoId: draft.ordemServicoId, draftId: draft.id }),
+          },
+        ],
+      );
+    })();
+  }, []);
+
+  if (route.name === "fill") {
+    return (
+      <FillChecklistScreen
+        ordemServicoId={route.ordemServicoId}
+        resumeDraftId={route.draftId}
+        onUnauthorized={onRevoked}
+        onClose={() => {
+          setRoute({ name: "queue" });
+          void sync.refresh();
+        }}
+      />
+    );
+  }
+
+  if (route.name === "scan") {
+    return (
+      <ScanOsScreen
+        onClose={() => setRoute({ name: "queue" })}
+        onUnauthorized={onRevoked}
+        onClaimed={(ordemServicoId) => setRoute({ name: "fill", ordemServicoId })}
+      />
+    );
+  }
+
+  return (
+    <View style={styles.root}>
+      <QueueScreen
+        sync={sync}
+        inspector={session.inspector}
+        onSignOut={onSignOut}
+        onScan={() => setRoute({ name: "scan" })}
+        onPick={(ordemServicoId, draftId) => setRoute({ name: "fill", ordemServicoId, draftId })}
+      />
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  root: { flex: 1, backgroundColor: colors.bg },
+});

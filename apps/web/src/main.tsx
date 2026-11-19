@@ -1,0 +1,65 @@
+import { StrictMode } from "react";
+import { createRoot } from "react-dom/client";
+import { createBrowserRouter, RouterProvider } from "react-router-dom";
+import "./index.css";
+import { SessionProvider } from "@/lib/session";
+import { RequireAuth, RoleAwareShell, HomeRoute } from "./App";
+import { LoginPage } from "./routes/LoginPage";
+import { OrdensServicoListPage } from "./routes/OrdensServicoListPage";
+import { OrdemServicoEditorPage } from "./routes/OrdemServicoEditorPage";
+import { ChecklistsListPage } from "./routes/ChecklistsListPage";
+import { ChecklistEditorPage } from "./routes/ChecklistEditorPage";
+import { InspectorsListPage } from "./routes/InspectorsListPage";
+import { InspectorEditorPage } from "./routes/InspectorEditorPage";
+import { AccessControlPage } from "./routes/AccessControlPage";
+import { LaudoPage } from "./routes/LaudoPage";
+import { CertificatesPage } from "./routes/CertificatesPage";
+import { NonConformitiesPage } from "./routes/NonConformitiesPage";
+import { InstrumentsPage } from "./routes/InstrumentsPage";
+import { ResponseDetailPage } from "./routes/ResponseDetailPage";
+import { InspectorQueuePage } from "./routes/inspector/InspectorQueuePage";
+import { InspectorScanPage } from "./routes/inspector/InspectorScanPage";
+import { InspectorFillPage } from "./routes/inspector/InspectorFillPage";
+
+const router = createBrowserRouter([
+  { path: "/login", element: <LoginPage /> },
+  {
+    element: <RequireAuth />,
+    children: [
+      {
+        element: <RoleAwareShell />,
+        children: [
+          // Admin / back-office
+          { path: "/", element: <HomeRoute /> },
+          { path: "/ordens-servico", element: <OrdensServicoListPage /> },
+          { path: "/ordens-servico/nova", element: <OrdemServicoEditorPage mode="create" /> },
+          { path: "/ordens-servico/:id", element: <OrdemServicoEditorPage mode="edit" /> },
+          { path: "/ordens-servico/:id/laudo", element: <LaudoPage /> },
+          { path: "/checklists", element: <ChecklistsListPage /> },
+          { path: "/checklists/novo", element: <ChecklistEditorPage mode="create" /> },
+          { path: "/checklists/:id", element: <ChecklistEditorPage mode="edit" /> },
+          { path: "/inspetores", element: <InspectorsListPage /> },
+          { path: "/inspetores/novo", element: <InspectorEditorPage mode="create" /> },
+          { path: "/inspetores/:id", element: <InspectorEditorPage mode="edit" /> },
+          { path: "/acessos", element: <AccessControlPage /> },
+          { path: "/certificados", element: <CertificatesPage /> },
+          { path: "/nao-conformidades", element: <NonConformitiesPage /> },
+          { path: "/instrumentos", element: <InstrumentsPage /> },
+          { path: "/responses/:id", element: <ResponseDetailPage /> },
+          // Inspector mode (web) — same wizard UX as mobile
+          { path: "/minhas-os", element: <InspectorQueuePage /> },
+          { path: "/escanear", element: <InspectorScanPage /> },
+          { path: "/inspecionar/:osId", element: <InspectorFillPage /> },
+        ],
+      },
+    ],
+  },
+]);
+
+createRoot(document.getElementById("root")!).render(
+  <StrictMode>
+    <SessionProvider>
+      <RouterProvider router={router} />
+    </SessionProvider>
+  </StrictMode>,
+);

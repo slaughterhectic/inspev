@@ -1,0 +1,27 @@
+{
+  "name": "@inspev/api",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./app": "./src/app.ts"
+  },
+  "scripts": {
+    "dev": "bun --watch src/index.ts",
+    "migrate": "bun --env-file=../../.env run src/platform/migrate.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "bun test"
+  },
+  "dependencies": {
+    "@inspev/schema": "workspace:*",
+    "@hono/zod-validator": "^0.4.1",
+    "@react-pdf/renderer": "^4.3.0",
+    "hono": "^4.6.0",
+    "qrcode": "^1.5.4",
+    "react": "19.1.0",
+    "zod": "^3.24.1"
+  },
+  "devDependencies": {
+    "@types/qrcode": "^1.5.5"
+  }
+}
