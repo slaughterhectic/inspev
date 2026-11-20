@@ -142,6 +142,14 @@ export async function insertResponse(
       returning ${tx.unsafe(RESPONSE_COLUMNS)}`;
 
     if (!response) {
+      if (input.completedAt) {
+        const hasNaoConforme = input.answers.some((a) => a.value === "nao_conforme");
+        const osStatus = hasNaoConforme ? "reprovada" : "aprovada";
+        await tx`
+          update ordens_servico
+          set status = ${osStatus}, updated_at = now()
+          where id = ${input.ordemServicoId}`;
+      }
       const existing = await loadFull(tx, input.id);
       return { response: existing!, created: false };
     }
@@ -158,6 +166,16 @@ export async function insertResponse(
           values (${row.id}, ${p.slot}, ${p.photoPath})`;
       }
     }
+
+    if (input.completedAt) {
+      const hasNaoConforme = input.answers.some((a) => a.value === "nao_conforme");
+      const osStatus = hasNaoConforme ? "reprovada" : "aprovada";
+      await tx`
+        update ordens_servico
+        set status = ${osStatus}, updated_at = now()
+        where id = ${input.ordemServicoId}`;
+    }
+
     return { response: { ...response, answers: await loadAnswers(tx, response.id) }, created: true };
   });
 }

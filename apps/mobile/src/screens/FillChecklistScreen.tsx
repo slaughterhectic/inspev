@@ -28,6 +28,7 @@ import {
 import { fetchTemplate, UnauthorizedError, type AuthFailure } from "../lib/api";
 import {
   cacheTemplate,
+  deleteCachedOrdem,
   deleteDraft,
   getCachedOrdem,
   getCachedTemplate,
@@ -412,6 +413,7 @@ export function FillChecklistScreen({
         }),
       });
       await deleteDraft(responseId.current);
+      await deleteCachedOrdem(ordemServicoId);
 
       const online = await isOnline();
       let result: Awaited<ReturnType<typeof sync>> = null;

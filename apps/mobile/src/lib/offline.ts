@@ -64,6 +64,11 @@ export async function cacheOrdem(o: OrdemServicoSummary): Promise<void> {
   );
 }
 
+export async function deleteCachedOrdem(id: string): Promise<void> {
+  const db = await getDb();
+  await db.runAsync("DELETE FROM ordens WHERE id = ?", id);
+}
+
 export async function getCachedOrdens(): Promise<OrdemServicoSummary[]> {
   const db = await getDb();
   const rows = await db.getAllAsync<{ data: string }>("SELECT data FROM ordens");
