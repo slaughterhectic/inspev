@@ -1,5 +1,5 @@
 import { test, expect } from "bun:test";
-import { Inspector, InspectorWithAccess, NewInspector } from "@inspec/schema";
+import { Inspector, InspectorWithAccess, NewInspector } from "@inspev/schema";
 
 test("inspector row shape conforms to Inspector schema", () => {
   const row = {

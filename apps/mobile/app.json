@@ -19,7 +19,10 @@
           "cameraPermission": "Permitir que o INSPEV use a câmera para ler QR Codes de acesso e de ordens de serviço."
         }
       ],
-      "expo-secure-store"
+      "expo-secure-store",
+      "expo-font",
+      "expo-sqlite",
+      "expo-status-bar"
     ],
     "ios": {
       "supportsTablet": true,

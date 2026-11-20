@@ -1,6 +1,6 @@
 -- Service orders (ordens de serviço): the entry point opened by an atendente that
 -- ties a client + vehicle to an inspection service, then flows through assignment,
--- inspection and emission. Mirrors the OrdemServico Zod schema in @inspec/schema
+-- inspection and emission. Mirrors the OrdemServico Zod schema in @inspev/schema
 -- (kept honest by repo tests). `touch_updated_at` is defined in 0004.
 
 -- Human-friendly OS number, independent of the uuid id.

@@ -1,5 +1,5 @@
 -- Inspector directory: identifies who carries out an inspection.
--- Mirrors the Inspector Zod schema in @inspec/schema (kept honest by repo tests).
+-- Mirrors the Inspector Zod schema in @inspev/schema (kept honest by repo tests).
 -- Not auth — see the README auth roadmap. code/cpf/email are optional but unique
 -- when present (NULLs are distinct in Postgres, so many blanks are allowed).
 

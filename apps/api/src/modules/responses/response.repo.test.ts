@@ -1,5 +1,5 @@
 import { test, expect } from "bun:test";
-import { ChecklistResponse } from "@inspec/schema";
+import { ChecklistResponse } from "@inspev/schema";
 
 test("findResponse row shape conforms to ChecklistResponse schema", () => {
   const row = {

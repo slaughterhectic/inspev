@@ -1,5 +1,5 @@
 import { test, expect } from "bun:test";
-import { ChecklistTemplate } from "@inspec/schema";
+import { ChecklistTemplate } from "@inspev/schema";
 
 /**
  * With no ORM, nothing mechanically guarantees the columns the repo SELECTs

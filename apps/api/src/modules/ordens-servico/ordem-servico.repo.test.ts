@@ -1,5 +1,5 @@
 import { test, expect } from "bun:test";
-import { NewOrdemServico, OrdemServico, OrdemServicoSummary } from "@inspec/schema";
+import { NewOrdemServico, OrdemServico, OrdemServicoSummary } from "@inspev/schema";
 
 test("ordem row shape conforms to OrdemServico schema", () => {
   const row = {

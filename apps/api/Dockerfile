@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 # Bun API image. Build context is the repo root (needs the workspace root +
-# @inspec/schema). Bun runs the TypeScript directly — no compile step — and the
+# @inspev/schema). Bun runs the TypeScript directly — no compile step — and the
 # server applies pending migrations on boot before listening (see src/index.ts).
 FROM oven/bun:1 AS runtime
 WORKDIR /app

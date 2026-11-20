@@ -195,7 +195,7 @@ export function FillChecklistScreen({
   const ready = useRef(false);
   const finished = useRef(false);
   const dirty = useRef(false);
-  const stageScrollRef = useRef<ScrollView>(null);
+  const stageScrollRef = useRef<any>(null);
 
   useEffect(() => {
     (async () => {

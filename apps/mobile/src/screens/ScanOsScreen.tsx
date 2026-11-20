@@ -151,7 +151,7 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
   },
   overlay: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     alignItems: "center",
     justifyContent: "center",
     gap: 12,
