@@ -70,7 +70,7 @@ export function ConfirmModal({
           </div>
         </div>
 
-        <div className="flex justify-end gap-2.5 pt-2">
+        <div className="flex flex-wrap justify-end gap-2.5 pt-2">
           <Button type="button" variant="ghost" onClick={onCancel} disabled={loading}>
             {cancelLabel ?? t("common.cancel")}
           </Button>

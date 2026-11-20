@@ -87,7 +87,7 @@ export function OrdensServicoListPage() {
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div className="space-y-1">
           <div className="flex items-center gap-3">
-            <h1 className="text-3xl font-bold tracking-tight">{t("workOrders.title")}</h1>
+            <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">{t("workOrders.title")}</h1>
             <span className="inline-flex items-center gap-1.5 rounded-full border border-conforme/30 bg-conforme/10 px-2.5 py-0.5 text-xs font-semibold text-conforme">
               <span className="size-2 rounded-full bg-conforme animate-pulse" />
               {t("workOrders.realtimeBadge")}
@@ -148,7 +148,7 @@ export function OrdensServicoListPage() {
               <Card
                 key={os.id}
                 style={{ animationDelay: `${i * 30}ms` }}
-                className="group relative flex flex-wrap items-center justify-between gap-4 p-4.5 transition-all hover:border-primary/40 hover:bg-card/90 hover:shadow-md"
+                className="group relative flex flex-col gap-3 p-4 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-4 sm:p-4.5 transition-all hover:border-primary/40 hover:bg-card/90 hover:shadow-md"
               >
                 <div
                   className="flex min-w-0 flex-1 cursor-pointer items-center gap-4"
@@ -191,7 +191,7 @@ export function OrdensServicoListPage() {
                   </div>
                 </div>
 
-                <div className="flex shrink-0 items-center gap-2">
+                <div className="flex w-full flex-wrap items-center justify-end gap-2 sm:w-auto sm:flex-nowrap">
                   {/* DIRECT REPORT BUTTON */}
                   {hasReport && (
                     <div className="flex items-center gap-1.5 bg-primary/10 border border-primary/20 rounded-lg p-1">
@@ -307,8 +307,8 @@ function WorkOrderQrDialog({ os, onClose }: { os: OrdemServicoSummary; onClose: 
           <h2 className="text-xl font-bold tracking-tight">{t("workOrders.qrCode")}</h2>
           <p className="text-xs text-muted-foreground leading-relaxed">{t("workOrders.qrSubtitle")}</p>
         </div>
-        <div className="flex justify-center rounded-xl bg-white p-5 shadow-inner">
-          <QRCodeSVG value={payload} size={210} />
+        <div className="flex justify-center rounded-xl bg-white p-4 shadow-inner">
+          <QRCodeSVG value={payload} size={190} className="max-w-full h-auto" />
         </div>
         <Button variant="outline" onClick={onClose} className="w-full font-semibold">
           {t("common.close")}

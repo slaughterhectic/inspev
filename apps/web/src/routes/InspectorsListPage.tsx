@@ -45,7 +45,7 @@ export function InspectorsListPage() {
     <div className="space-y-8 animate-in fade-in duration-200">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div className="space-y-1">
-          <h1 className="text-3xl font-bold tracking-tight">{t("inspectors.title")}</h1>
+          <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">{t("inspectors.title")}</h1>
           <p className="text-sm text-muted-foreground">{t("inspectors.subtitle")}</p>
         </div>
         <Button onClick={() => navigate("/inspetores/novo")} className="font-semibold shadow-xs">
@@ -93,7 +93,7 @@ export function InspectorsListPage() {
             <Card
               key={ins.id}
               style={{ animationDelay: `${i * 30}ms` }}
-              className="group flex flex-wrap items-center justify-between gap-4 p-4.5 transition-all hover:border-primary/40 hover:bg-card/90 hover:shadow-md"
+              className="group flex flex-col gap-3 p-4 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-4 sm:p-4.5 transition-all hover:border-primary/40 hover:bg-card/90 hover:shadow-md"
             >
               <button
                 type="button"
@@ -132,7 +132,7 @@ export function InspectorsListPage() {
                 </div>
               </button>
 
-              <div className="flex shrink-0 items-center gap-3">
+              <div className="flex w-full items-center justify-between gap-3 sm:w-auto sm:justify-end">
                 <AccessBadge status={ins.accessStatus} />
 
                 <div className="flex items-center gap-0.5">

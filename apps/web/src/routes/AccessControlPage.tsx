@@ -49,7 +49,7 @@ export function AccessControlPage() {
   return (
     <div className="animate-in space-y-10">
       <div>
-        <h1 className="text-3xl font-semibold tracking-tight">{t("accessControl.title")}</h1>
+        <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">{t("accessControl.title")}</h1>
         <p className="mt-1 text-sm text-muted-foreground">
           {t("accessControl.subtitle")}
         </p>
@@ -67,7 +67,7 @@ function RolesSection() {
 
   return (
     <section className="space-y-4">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="flex items-center gap-2 text-lg font-semibold"><ShieldCheck className="size-5" /> {t("accessControl.rolesTitle")}</h2>
           <p className="text-sm text-muted-foreground">{t("accessControl.rolesSubtitle")}</p>
@@ -205,7 +205,7 @@ function UsersSection() {
 
   return (
     <section className="space-y-4">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="flex items-center gap-2 text-lg font-semibold"><UsersIcon className="size-5" /> {t("accessControl.usersTitle")}</h2>
           <p className="text-sm text-muted-foreground">{t("accessControl.usersSubtitle")}</p>
@@ -221,25 +221,27 @@ function UsersSection() {
 
       <div className="space-y-2">
         {users?.map((u) => (
-          <Card key={u.id} className="flex items-center gap-4 p-4">
+          <Card key={u.id} className="flex flex-wrap items-center justify-between gap-3 p-4">
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-2">
                 <span className="font-medium">{u.name}</span>
                 {!u.isActive && <Badge variant="muted">{t("checklists.inactive")}</Badge>}
               </div>
-              <p className="text-sm text-muted-foreground">{u.email} · {u.roleName}</p>
+              <p className="truncate text-sm text-muted-foreground">{u.email} · {u.roleName}</p>
             </div>
-            <Switch
-              checked={u.isActive}
-              onCheckedChange={async (isActive) => {
-                await updateUser(u.id, { name: u.name, email: u.email, roleId: u.roleId, inspectorId: u.inspectorId, isActive });
-                reload();
-              }}
-              aria-label={t("accessControl.active")}
-            />
-            <Button variant="ghost" size="icon" aria-label={t("common.delete")} className="text-muted-foreground hover:text-destructive" onClick={() => remove(u)}>
-              <Trash2 />
-            </Button>
+            <div className="flex items-center gap-3 shrink-0">
+              <Switch
+                checked={u.isActive}
+                onCheckedChange={async (isActive) => {
+                  await updateUser(u.id, { name: u.name, email: u.email, roleId: u.roleId, inspectorId: u.inspectorId, isActive });
+                  reload();
+                }}
+                aria-label={t("accessControl.active")}
+              />
+              <Button variant="ghost" size="icon" aria-label={t("common.delete")} className="text-muted-foreground hover:text-destructive" onClick={() => remove(u)}>
+                <Trash2 />
+              </Button>
+            </div>
           </Card>
         ))}
       </div>

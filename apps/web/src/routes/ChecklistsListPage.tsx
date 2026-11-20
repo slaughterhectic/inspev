@@ -40,7 +40,7 @@ export function ChecklistsListPage() {
     <div className="space-y-8 animate-in fade-in duration-200">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div className="space-y-1">
-          <h1 className="text-3xl font-bold tracking-tight">{t("checklists.title")}</h1>
+          <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">{t("checklists.title")}</h1>
           <p className="text-sm text-muted-foreground">{t("checklists.subtitle")}</p>
         </div>
         {has("templates.edit") && (
@@ -92,7 +92,7 @@ export function ChecklistsListPage() {
             <Card
               key={chk.id}
               style={{ animationDelay: `${i * 30}ms` }}
-              className="group flex flex-wrap items-center justify-between gap-4 p-4.5 transition-all hover:border-primary/40 hover:bg-card/90 hover:shadow-md"
+              className="group flex flex-col gap-3 p-4 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-4 sm:p-4.5 transition-all hover:border-primary/40 hover:bg-card/90 hover:shadow-md"
             >
               <div className="flex min-w-0 flex-1 items-center gap-3.5">
                 <span
@@ -122,7 +122,7 @@ export function ChecklistsListPage() {
                 </Link>
               </div>
 
-              <div className="flex shrink-0 items-center gap-3">
+              <div className="flex w-full items-center justify-between gap-3 sm:w-auto sm:justify-end">
                 <Badge variant="outline" className="gap-1.5 font-medium text-xs">
                   <ListChecks className="size-3.5 text-primary" />
                   {t("checklists.questionCount", { count: chk.questionCount })}

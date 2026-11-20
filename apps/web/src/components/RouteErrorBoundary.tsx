@@ -37,7 +37,7 @@ export function RouteErrorBoundary() {
           </pre>
         )}
 
-        <div className="flex justify-center gap-3 pt-2">
+        <div className="flex flex-wrap justify-center gap-3 pt-2">
           <Button variant="outline" onClick={() => window.location.reload()}>
             <RefreshCw className="size-4" />
             {t("errorBoundary.reload")}

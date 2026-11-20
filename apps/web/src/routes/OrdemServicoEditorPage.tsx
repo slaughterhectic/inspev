@@ -190,20 +190,22 @@ export function OrdemServicoEditorPage({ mode }: { mode: "create" | "edit" }) {
 
   return (
     <form onSubmit={handleSubmit} className="animate-in space-y-8 pb-24">
-      <div className="flex items-center gap-3">
-        <Button type="button" variant="outline" size="icon" aria-label={t("common.back")} onClick={() => navigate("/ordens-servico")}>
-          <ArrowLeft />
-        </Button>
-        <div className="min-w-0 flex-1">
-          <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
-            <span>{mode === "edit" ? (loaded.data ? fmtOsNumero(loaded.data.numero) : "") : t("workOrders.newOs")}</span>
-          </p>
-          <h1 className="truncate text-2xl font-semibold tracking-tight">
-            <span>{clienteNome.trim() || t("workOrders.clientNotProvided")}</span>
-          </h1>
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex items-center gap-3 min-w-0">
+          <Button type="button" variant="outline" size="icon" aria-label={t("common.back")} onClick={() => navigate("/ordens-servico")} className="shrink-0">
+            <ArrowLeft />
+          </Button>
+          <div className="min-w-0 flex-1">
+            <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
+              <span>{mode === "edit" ? (loaded.data ? fmtOsNumero(loaded.data.numero) : "") : t("workOrders.newOs")}</span>
+            </p>
+            <h1 className="truncate text-xl font-semibold tracking-tight sm:text-2xl">
+              <span>{clienteNome.trim() || t("workOrders.clientNotProvided")}</span>
+            </h1>
+          </div>
         </div>
         {mode === "edit" && loaded.data && (
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
             {has("laudos.view") && (
               <>
                 <Button
@@ -447,7 +449,7 @@ export function OrdemServicoEditorPage({ mode }: { mode: "create" | "edit" }) {
       )}
 
       <div className="fixed inset-x-0 bottom-0 z-20 border-t border-border/70 bg-background/85 backdrop-blur-md">
-        <div className="mx-auto flex max-w-5xl items-center justify-between gap-4 px-5 py-3">
+        <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:flex-nowrap sm:gap-4 sm:px-5">
           <p className="text-sm text-destructive">{submitError}</p>
           <div className="flex shrink-0 gap-2">
             <Button type="button" variant="ghost" onClick={() => navigate("/ordens-servico")}>{t("common.cancel")}</Button>

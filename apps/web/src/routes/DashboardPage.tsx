@@ -36,7 +36,7 @@ export function DashboardPage() {
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <div className="flex items-center gap-2.5">
-            <h1 className="text-3xl font-bold tracking-tight">{t("dashboard.greeting", { name: session?.user.name.split(" ")[0] })}</h1>
+            <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">{t("dashboard.greeting", { name: session?.user.name.split(" ")[0] })}</h1>
             <span className="inline-flex items-center gap-1.5 rounded-full border border-conforme/30 bg-conforme/10 px-2 py-0.5 text-xs font-semibold text-conforme">
               <span className="size-2 rounded-full bg-conforme animate-pulse" />
               {t("dashboard.live")}
@@ -54,23 +54,23 @@ export function DashboardPage() {
         )}
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-3">
-        <Card className="border-border/80 bg-card p-5">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 sm:gap-4">
+        <Card className="border-border/80 bg-card p-4 sm:p-5">
           <CardHeader className="p-0 pb-2">
             <CardDescription className="font-semibold text-xs text-muted-foreground uppercase tracking-wider">{t("dashboard.statOpenOrders")}</CardDescription>
-            <CardTitle className="text-3xl font-bold text-foreground">{ordens === null ? "—" : abertas.length}</CardTitle>
+            <CardTitle className="text-2xl font-bold text-foreground sm:text-3xl">{ordens === null ? "—" : abertas.length}</CardTitle>
           </CardHeader>
         </Card>
-        <Card className="border-border/80 bg-card p-5">
+        <Card className="border-border/80 bg-card p-4 sm:p-5">
           <CardHeader className="p-0 pb-2">
             <CardDescription className="font-semibold text-xs text-muted-foreground uppercase tracking-wider">{t("dashboard.statTotalOrders")}</CardDescription>
-            <CardTitle className="text-3xl font-bold text-foreground">{ordens === null ? "—" : ordens.length}</CardTitle>
+            <CardTitle className="text-2xl font-bold text-foreground sm:text-3xl">{ordens === null ? "—" : ordens.length}</CardTitle>
           </CardHeader>
         </Card>
-        <Card className="border-border/80 bg-card p-5">
+        <Card className="border-border/80 bg-card p-4 sm:p-5">
           <CardHeader className="p-0 pb-2">
             <CardDescription className="font-semibold text-xs text-muted-foreground uppercase tracking-wider">{t("dashboard.statOpenNonConformities")}</CardDescription>
-            <CardTitle className="text-3xl font-bold text-amber-400">{naoConformidades === null ? "—" : abertasRnc.length}</CardTitle>
+            <CardTitle className="text-2xl font-bold text-amber-400 sm:text-3xl">{naoConformidades === null ? "—" : abertasRnc.length}</CardTitle>
           </CardHeader>
         </Card>
       </div>
@@ -106,7 +106,7 @@ export function DashboardPage() {
                     </div>
                   </Link>
 
-                  <div className="flex items-center gap-2.5">
+                  <div className="flex w-full items-center justify-between gap-2.5 sm:w-auto sm:justify-end">
                     <Badge variant={OS_STATUS_VARIANT[o.status]} className="font-semibold text-xs">
                       {t(`status.${o.status}`)}
                     </Badge>

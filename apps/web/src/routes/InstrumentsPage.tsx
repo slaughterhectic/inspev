@@ -49,28 +49,32 @@ export function InstrumentsPage() {
   return (
     <div className="animate-in space-y-6">
       <div>
-        <h1 className="text-3xl font-semibold tracking-tight">{t("instruments.title")}</h1>
+        <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">{t("instruments.title")}</h1>
         <p className="mt-1 text-sm text-muted-foreground">{t("instruments.subtitle")}</p>
       </div>
 
-      <Card className="flex flex-wrap items-end gap-3 p-4">
-        <div className="space-y-1.5">
-          <label className="text-xs font-medium text-muted-foreground">{t("instruments.code")}</label>
-          <Input value={codigo} onChange={(e) => setCodigo(e.target.value)} placeholder="PI039" className="w-28" />
+      <Card className="p-4 space-y-3">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+          <div className="space-y-1.5">
+            <label className="text-xs font-medium text-muted-foreground">{t("instruments.code")}</label>
+            <Input value={codigo} onChange={(e) => setCodigo(e.target.value)} placeholder="PI039" className="w-full" />
+          </div>
+          <div className="space-y-1.5">
+            <label className="text-xs font-medium text-muted-foreground">{t("instruments.name")}</label>
+            <Input value={nome} onChange={(e) => setNome(e.target.value)} placeholder="Frenômetro" className="w-full" />
+          </div>
+          <div className="space-y-1.5">
+            <label className="text-xs font-medium text-muted-foreground">{t("instruments.type")}</label>
+            <Input value={tipo} onChange={(e) => setTipo(e.target.value)} placeholder={t("instruments.typePlaceholder")} className="w-full" />
+          </div>
         </div>
-        <div className="space-y-1.5">
-          <label className="text-xs font-medium text-muted-foreground">{t("instruments.name")}</label>
-          <Input value={nome} onChange={(e) => setNome(e.target.value)} placeholder="Frenômetro" className="w-56" />
+        <div className="flex justify-end">
+          <Button onClick={add} disabled={adding} className="w-full sm:w-auto font-semibold">
+            <Plus />
+            {t("instruments.add")}
+          </Button>
         </div>
-        <div className="space-y-1.5">
-          <label className="text-xs font-medium text-muted-foreground">{t("instruments.type")}</label>
-          <Input value={tipo} onChange={(e) => setTipo(e.target.value)} placeholder={t("instruments.typePlaceholder")} className="w-40" />
-        </div>
-        <Button onClick={add} disabled={adding}>
-          <Plus />
-          {t("instruments.add")}
-        </Button>
-        {addError && <p className="w-full text-sm text-destructive">{addError}</p>}
+        {addError && <p className="text-sm text-destructive">{addError}</p>}
       </Card>
 
       {loading && <div className="h-32 animate-pulse rounded-xl border border-border/70 bg-muted/40" />}
@@ -123,13 +127,17 @@ function InstrumentRow({
   }
 
   return (
-    <Card className="flex items-center gap-3 p-3">
-      <Input value={codigo} onChange={(e) => setCodigo(e.target.value)} onBlur={commit} className="w-28 font-mono text-xs" />
-      <Input value={nome} onChange={(e) => setNome(e.target.value)} onBlur={commit} className="flex-1" />
-      <Input value={tipo} onChange={(e) => setTipo(e.target.value)} onBlur={commit} placeholder={t("instruments.type")} className="w-40" />
-      <Button variant="ghost" size="icon" aria-label={t("instruments.remove")} className="text-muted-foreground hover:text-destructive" onClick={onRemove}>
-        <Trash2 />
-      </Button>
+    <Card className="flex flex-col gap-2 p-3 sm:flex-row sm:items-center">
+      <div className="flex items-center gap-2 flex-1">
+        <Input value={codigo} onChange={(e) => setCodigo(e.target.value)} onBlur={commit} className="w-24 shrink-0 font-mono text-xs sm:w-28" />
+        <Input value={nome} onChange={(e) => setNome(e.target.value)} onBlur={commit} className="flex-1" />
+      </div>
+      <div className="flex items-center gap-2">
+        <Input value={tipo} onChange={(e) => setTipo(e.target.value)} onBlur={commit} placeholder={t("instruments.type")} className="flex-1 sm:w-40" />
+        <Button variant="ghost" size="icon" aria-label={t("instruments.remove")} className="shrink-0 text-muted-foreground hover:text-destructive" onClick={onRemove}>
+          <Trash2 />
+        </Button>
+      </div>
     </Card>
   );
 }

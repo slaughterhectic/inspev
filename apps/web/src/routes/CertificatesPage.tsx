@@ -31,7 +31,7 @@ export function CertificatesPage() {
   return (
     <div className="animate-in space-y-6">
       <div>
-        <h1 className="text-3xl font-semibold tracking-tight">{t("certificates.title")}</h1>
+        <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">{t("certificates.title")}</h1>
         <p className="mt-1 text-sm text-muted-foreground">{t("certificates.subtitle")}</p>
       </div>
 
@@ -47,7 +47,7 @@ export function CertificatesPage() {
 
       <div className="space-y-2">
         {data?.map((c) => (
-          <Card key={c.id} className="flex flex-wrap items-center gap-4 p-4">
+          <Card key={c.id} className="flex flex-col gap-4 p-4 sm:flex-row sm:flex-wrap sm:items-center">
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-2">
                 <span className="font-medium">{CERTIFICATE_TYPE_LABELS[c.tipo]} Nº {c.numero}</span>

@@ -111,11 +111,11 @@ export function InspectorEditorPage({ mode }: { mode: "create" | "edit" }) {
         <Button type="button" variant="outline" size="icon" aria-label={t("common.back")} onClick={() => navigate("/inspetores")}>
           <ArrowLeft />
         </Button>
-        <div>
+        <div className="min-w-0 flex-1">
           <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
             {mode === "edit" ? t("inspectors.editor.editLabel") : t("inspectors.editor.newLabel")}
           </p>
-          <h1 className="text-2xl font-semibold tracking-tight">{name.trim() || t("inspectors.editor.unnamed")}</h1>
+          <h1 className="truncate text-xl font-semibold tracking-tight sm:text-2xl">{name.trim() || t("inspectors.editor.unnamed")}</h1>
         </div>
       </div>
 
@@ -196,7 +196,7 @@ export function InspectorEditorPage({ mode }: { mode: "create" | "edit" }) {
       )}
 
       <div className="fixed inset-x-0 bottom-0 z-20 border-t border-border/70 bg-background/85 backdrop-blur-md">
-        <div className="mx-auto flex max-w-5xl items-center justify-between gap-4 px-5 py-3">
+        <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:flex-nowrap sm:gap-4 sm:px-5">
           <p className="text-sm text-destructive">{submitError}</p>
           <div className="flex shrink-0 gap-2">
             <Button type="button" variant="ghost" onClick={() => navigate("/inspetores")}>{t("common.cancel")}</Button>

@@ -338,9 +338,9 @@ export function ChecklistEditorPage({ mode }: { mode: "create" | "edit" }) {
         <Button type="button" variant="outline" size="icon" aria-label={t("common.back")} onClick={() => navigate("/checklists")}>
           <ArrowLeft />
         </Button>
-        <div>
+        <div className="min-w-0 flex-1">
           <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">{mode === "edit" ? t("inspectors.editor.editLabel") : t("inspectors.editor.newLabel")}</p>
-          <h1 className="text-2xl font-semibold tracking-tight">{name.trim() || t("checklistEditor.untitled")}</h1>
+          <h1 className="truncate text-xl font-semibold tracking-tight sm:text-2xl">{name.trim() || t("checklistEditor.untitled")}</h1>
         </div>
       </div>
 
@@ -402,7 +402,7 @@ export function ChecklistEditorPage({ mode }: { mode: "create" | "edit" }) {
       </Card>
 
       <div className="space-y-4">
-        <div className="flex items-center justify-between">
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="text-lg font-semibold">{t("checklists.stages")}</h2>
             <p className="text-sm text-muted-foreground">
@@ -418,12 +418,12 @@ export function ChecklistEditorPage({ mode }: { mode: "create" | "edit" }) {
         <FieldError>{errors.stages}</FieldError>
 
         {stages.map((stage, si) => (
-          <Card key={stage.key} className="space-y-4 p-5">
-            <div className="flex items-start gap-3">
+          <Card key={stage.key} className="space-y-4 p-4 sm:p-5">
+            <div className="flex items-start gap-2.5 sm:gap-3">
               <div className="mt-1.5 flex size-7 shrink-0 items-center justify-center rounded-full bg-primary/12 text-sm font-semibold text-primary">
                 {si + 1}
               </div>
-              <div className="flex-1 space-y-1.5">
+              <div className="min-w-0 flex-1 space-y-1.5">
                 <Input
                   value={stage.name}
                   onChange={(e) => updateStageName(si, e.target.value)}
@@ -497,7 +497,7 @@ export function ChecklistEditorPage({ mode }: { mode: "create" | "edit" }) {
       )}
 
       <div className="fixed inset-x-0 bottom-0 z-20 border-t border-border/70 bg-background/85 backdrop-blur-md">
-        <div className="mx-auto flex max-w-5xl items-center justify-between gap-4 px-5 py-3">
+        <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:flex-nowrap sm:gap-4 sm:px-5">
           <p className="text-sm text-destructive">{submitError}</p>
           <div className="flex shrink-0 gap-2">
             <Button type="button" variant="ghost" onClick={() => navigate("/checklists")}>{t("common.cancel")}</Button>
@@ -653,11 +653,11 @@ function QuestionEditor({
   const prefix = `stages.${si}.questions.${qi}`;
 
   return (
-    <div className="flex items-start gap-3">
+    <div className="flex items-start gap-2.5 sm:gap-3">
       <div className="mt-2 flex size-6 shrink-0 items-center justify-center rounded-full bg-secondary text-xs font-semibold text-secondary-foreground">
         {qi + 1}
       </div>
-      <div className="flex-1 space-y-1.5">
+      <div className="min-w-0 flex-1 space-y-2">
         <div className="space-y-1.5">
           <Input
             value={q.text}
@@ -669,7 +669,7 @@ function QuestionEditor({
           <FieldError>{errors[`${prefix}.text`]}</FieldError>
         </div>
 
-        <div className="inline-flex rounded-lg border border-border p-0.5">
+        <div className="flex flex-wrap rounded-lg border border-border p-0.5 gap-0.5">
           {(Object.keys(KIND_ICON) as QuestionKind[]).map((k) => {
             const Icon = KIND_ICON[k];
             return (
@@ -690,7 +690,7 @@ function QuestionEditor({
         </div>
 
         {q.kind === "numerico" && (
-          <div className="grid grid-cols-2 gap-2 rounded-lg bg-muted/40 p-3 sm:grid-cols-6">
+          <div className="grid grid-cols-2 gap-2 rounded-lg bg-muted/40 p-3 sm:grid-cols-3 lg:grid-cols-6">
             <div className="space-y-1">
               <Label className="text-xs">{t("checklists.unit")}</Label>
               <Input value={q.unit} onChange={(e) => onChange({ unit: e.target.value })} placeholder="mm" maxLength={20} />
@@ -715,7 +715,7 @@ function QuestionEditor({
               <Label className="text-xs">{t("checklistEditor.instrumentLabel")}</Label>
               <Input value={q.instrumentCode} onChange={(e) => onChange({ instrumentCode: e.target.value })} placeholder="PI039" maxLength={40} />
             </div>
-            <p className="col-span-2 text-xs text-muted-foreground sm:col-span-6">
+            <p className="col-span-2 text-xs text-muted-foreground sm:col-span-3 lg:col-span-6">
               {t("checklistEditor.limitsHint")}
             </p>
             <FieldError>{errors[`${prefix}.min`]}</FieldError>
@@ -733,7 +733,7 @@ function QuestionEditor({
           {t("checklistEditor.partOfTable")}
         </button>
         {tableOpen && (
-          <div className="grid grid-cols-3 gap-2 rounded-lg bg-muted/30 p-3">
+          <div className="grid grid-cols-1 gap-2 rounded-lg bg-muted/30 p-3 sm:grid-cols-3">
             <div className="space-y-1">
               <Label className="text-xs">{t("checklistEditor.groupKeyLabel")}</Label>
               <Input value={q.groupKey} onChange={(e) => onChange({ groupKey: e.target.value })} placeholder="pneu.sulco" maxLength={80} />
@@ -855,7 +855,7 @@ function GroupGeneratorModal({
           <p className="text-xs text-muted-foreground">{t("checklistEditor.groupModal.itemTextHint", { row: "{row}", col: "{col}" })}</p>
         </div>
 
-        <div className="inline-flex rounded-lg border border-border p-0.5">
+        <div className="flex flex-wrap rounded-lg border border-border p-0.5 gap-0.5">
           {(["numerico", "conformidade"] as const).map((k) => (
             <button
               key={k}
@@ -898,7 +898,7 @@ function GroupGeneratorModal({
 
         {error && <p className="text-sm text-destructive">{error}</p>}
 
-        <div className="flex justify-end gap-2">
+        <div className="flex flex-wrap justify-end gap-2">
           <Button type="button" variant="ghost" onClick={onClose}>{t("common.cancel")}</Button>
           <Button type="button" onClick={handleGenerate}>{t("checklistEditor.groupModal.generate")}</Button>
         </div>

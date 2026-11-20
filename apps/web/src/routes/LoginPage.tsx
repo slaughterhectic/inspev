@@ -33,7 +33,7 @@ export function LoginPage() {
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center px-5">
+    <div className="flex min-h-screen items-center justify-center px-4 py-8 sm:px-5">
       <div className="w-full max-w-sm animate-in">
         <div className="mb-8 flex justify-center">
           <img src="/logo.jpg" alt="Inspev" className="h-10 w-auto rounded-lg shadow-soft" />

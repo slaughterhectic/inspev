@@ -186,7 +186,7 @@ function LaudoForm({
         <CardTitle>{t("laudo.blockTitle")}</CardTitle>
       </CardHeader>
       <CardContent className="space-y-5">
-        <div className="grid gap-4 sm:grid-cols-3">
+        <div className="grid gap-4 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3">
           <Labeled label={t("laudo.fields.proprietario")}><Input disabled={readOnly} value={form.proprietarioNome ?? ""} onChange={(e) => field("proprietarioNome", e.target.value)} /></Labeled>
           <Labeled label={t("laudo.fields.documento")}><Input disabled={readOnly} value={form.proprietarioDocumento ?? ""} onChange={(e) => field("proprietarioDocumento", e.target.value)} /></Labeled>
           <Labeled label={t("laudo.fields.chassi")}><Input disabled={readOnly} value={form.chassi ?? ""} onChange={(e) => field("chassi", e.target.value)} /></Labeled>
@@ -357,7 +357,7 @@ function CertificatesCard({ view, onIssued }: { view: LaudoView; onIssued: () =>
       <CardContent className="space-y-4">
         {view.certificates.length === 0 && <p className="text-sm text-muted-foreground">{t("laudo.noCertificatesForOs")}</p>}
         {view.certificates.map((c) => (
-          <div key={c.id} className="flex items-center justify-between gap-3 rounded-lg border border-border/60 p-3 text-sm">
+          <div key={c.id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border/60 p-3 text-sm">
             <span className="flex items-center gap-2">
               <FileCheck2 className="size-4 text-muted-foreground" />
               {CERTIFICATE_TYPE_LABELS[c.tipo]} Nº {c.numero}
@@ -372,25 +372,31 @@ function CertificatesCard({ view, onIssued }: { view: LaudoView; onIssued: () =>
         ))}
 
         {has("certificates.issue") && (
-          <div className="flex flex-wrap items-end gap-3 border-t border-border/60 pt-4">
-            <div className="space-y-1.5">
-              <Label className="text-xs">{t("laudo.certTypeLabel")}</Label>
-              <Select value={tipo} onChange={(e) => setTipo(e.target.value as CertificateType)}>
-                {Object.entries(CERTIFICATE_TYPE_LABELS).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
-              </Select>
+          <div className="space-y-3 border-t border-border/60 pt-4">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+              <div className="space-y-1.5">
+                <Label className="text-xs">{t("laudo.certTypeLabel")}</Label>
+                <Select value={tipo} onChange={(e) => setTipo(e.target.value as CertificateType)} className="w-full">
+                  {Object.entries(CERTIFICATE_TYPE_LABELS).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+                </Select>
+              </div>
+              <div className="space-y-1.5">
+                <Label className="text-xs">{t("laudo.validUntilLabel")}</Label>
+                <Input type="date" value={validoAte} onChange={(e) => setValidoAte(e.target.value)} className="w-full" />
+              </div>
+              <div className="space-y-1.5">
+                <Label className="text-xs">{t("laudo.technicalLeadLabel")}</Label>
+                <Select value={responsavelTecnicoId} onChange={(e) => setResponsavelTecnicoId(e.target.value)} className="w-full">
+                  <option value="">{t("accessControl.noneOption")}</option>
+                  {rts.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
+                </Select>
+              </div>
             </div>
-            <div className="space-y-1.5">
-              <Label className="text-xs">{t("laudo.validUntilLabel")}</Label>
-              <Input type="date" value={validoAte} onChange={(e) => setValidoAte(e.target.value)} />
+            <div className="flex justify-end">
+              <Button onClick={issue} disabled={issuing} className="w-full sm:w-auto font-semibold">
+                {issuing ? t("laudo.issuing") : t("laudo.issueCertificate")}
+              </Button>
             </div>
-            <div className="space-y-1.5">
-              <Label className="text-xs">{t("laudo.technicalLeadLabel")}</Label>
-              <Select value={responsavelTecnicoId} onChange={(e) => setResponsavelTecnicoId(e.target.value)}>
-                <option value="">{t("accessControl.noneOption")}</option>
-                {rts.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
-              </Select>
-            </div>
-            <Button onClick={issue} disabled={issuing}>{issuing ? t("laudo.issuing") : t("laudo.issueCertificate")}</Button>
           </div>
         )}
         {error && <p className="text-sm text-destructive">{error}</p>}
