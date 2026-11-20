@@ -1,78 +1,86 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { Plus, Pencil, Trash2, ClipboardList, ListChecks } from "lucide-react";
+import { useTranslation } from "react-i18next";
+import { Plus, Pencil, Trash2, ClipboardList, ListChecks, Layers } from "lucide-react";
 import { listChecklists, deleteChecklist } from "@/lib/api";
 import { useAsync } from "@/hooks/useAsync";
 import { useSession } from "@/lib/session";
+import { useToast } from "@/components/ui/toast";
+import { ConfirmModal } from "@/components/ui/modal";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 
 export function ChecklistsListPage() {
+  const { t } = useTranslation();
   const navigate = useNavigate();
   const { has } = useSession();
+  const { toast } = useToast();
   const { data, loading, error, reload } = useAsync(listChecklists, []);
-  const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [deletingItem, setDeletingItem] = useState<{ id: string; name: string } | null>(null);
+  const [isDeleting, setIsDeleting] = useState(false);
 
-  async function handleDelete(id: string, name: string) {
-    if (!confirm(`Excluir o checklist "${name}"? Esta ação não pode ser desfeita.`)) return;
-    setDeletingId(id);
+  async function confirmDelete() {
+    if (!deletingItem) return;
+    setIsDeleting(true);
     try {
-      await deleteChecklist(id);
-      reload();
+      await deleteChecklist(deletingItem.id);
+      toast(`Checklist "${deletingItem.name}" excluído.`, "success");
+      setDeletingItem(null);
+      void reload();
     } catch (e) {
-      alert(e instanceof Error ? e.message : "Falha ao excluir.");
+      toast(e instanceof Error ? e.message : "Falha ao excluir.", "error");
     } finally {
-      setDeletingId(null);
+      setIsDeleting(false);
     }
   }
 
   return (
-    <div className="space-y-8">
-      <div className="flex items-end justify-between gap-4">
+    <div className="space-y-8 animate-in fade-in duration-200">
+      <div className="flex flex-wrap items-end justify-between gap-4">
         <div className="space-y-1">
-          <h1 className="text-3xl font-semibold tracking-tight">Checklists</h1>
-          <p className="text-sm text-muted-foreground">
-            Modelos de inspeção que os operadores preenchem em campo.
-          </p>
+          <h1 className="text-3xl font-bold tracking-tight">{t("checklists.title")}</h1>
+          <p className="text-sm text-muted-foreground">{t("checklists.subtitle")}</p>
         </div>
         {has("templates.edit") && (
-          <Button onClick={() => navigate("/checklists/novo")}>
-            <Plus />
-            Novo checklist
+          <Button onClick={() => navigate("/checklists/novo")} className="font-semibold shadow-xs">
+            <Plus className="size-4" />
+            {t("checklists.newChecklist")}
           </Button>
         )}
       </div>
 
-      {loading && (
+      {loading && !data && (
         <div className="space-y-3">
           {[0, 1, 2].map((i) => (
-            <div key={i} className="h-[88px] animate-pulse rounded-xl border border-border/70 bg-muted/40" />
+            <div key={i} className="h-24 animate-pulse rounded-xl border border-border/70 bg-muted/40" />
           ))}
         </div>
       )}
 
-      {error && (
-        <Card className="p-6 text-sm text-destructive">
-          Não foi possível carregar os checklists: {error.message}{" "}
-          <button className="font-medium underline underline-offset-4" onClick={reload}>Tentar novamente</button>
+      {error && !data && (
+        <Card className="p-6 text-sm text-destructive border-destructive/30 bg-destructive/[0.02]">
+          {error.message}{" "}
+          <button className="font-semibold underline underline-offset-4 ml-2" onClick={reload}>
+            {t("common.retry")}
+          </button>
         </Card>
       )}
 
       {data && data.length === 0 && (
-        <Card className="flex flex-col items-center gap-4 px-6 py-16 text-center">
+        <Card className="flex flex-col items-center gap-4 px-6 py-16 text-center border-dashed">
           <div className="flex size-14 items-center justify-center rounded-2xl bg-muted text-muted-foreground">
             <ClipboardList className="size-7" />
           </div>
           <div className="space-y-1">
-            <p className="font-medium">Nenhum checklist ainda</p>
-            <p className="text-sm text-muted-foreground">Crie o primeiro modelo de inspeção para começar.</p>
+            <p className="font-semibold text-lg">{t("checklists.noneYet")}</p>
+            <p className="text-sm text-muted-foreground">{t("checklists.noneSubtitle")}</p>
           </div>
           {has("templates.edit") && (
             <Button onClick={() => navigate("/checklists/novo")}>
-              <Plus />
-              Criar checklist
+              <Plus className="size-4" />
+              {t("checklists.newChecklist")}
             </Button>
           )}
         </Card>
@@ -80,61 +88,85 @@ export function ChecklistsListPage() {
 
       {data && data.length > 0 && (
         <div className="space-y-3">
-          {data.map((t, i) => (
+          {data.map((chk, i) => (
             <Card
-              key={t.id}
-              style={{ animationDelay: `${i * 40}ms` }}
-              className="group animate-in flex items-center gap-4 p-4 transition-all hover:-translate-y-0.5 hover:shadow-lift"
+              key={chk.id}
+              style={{ animationDelay: `${i * 30}ms` }}
+              className="group flex flex-wrap items-center justify-between gap-4 p-4.5 transition-all hover:border-primary/40 hover:bg-card/90 hover:shadow-md"
             >
-              <span
-                className={cn("size-2.5 shrink-0 rounded-full", t.isActive ? "bg-conforme" : "bg-muted-foreground/40")}
-                title={t.isActive ? "Ativo" : "Inativo"}
-              />
+              <div className="flex min-w-0 flex-1 items-center gap-3.5">
+                <span
+                  className={cn(
+                    "size-3 shrink-0 rounded-full",
+                    chk.isActive ? "bg-conforme shadow-xs" : "bg-muted-foreground/40",
+                  )}
+                  title={chk.isActive ? "Ativo" : "Inativo"}
+                />
 
-              <Link to={`/checklists/${t.id}`} className="min-w-0 flex-1">
-                <div className="flex items-center gap-2">
-                  <span className="truncate font-medium group-hover:underline">{t.name}</span>
-                  {!t.isActive && <Badge variant="muted">Inativo</Badge>}
-                </div>
-                {t.sourceForm ? (
-                  <p className="mt-0.5 truncate font-mono text-xs text-muted-foreground">{t.sourceForm}</p>
-                ) : null}
-                {t.description ? (
-                  <p className="mt-0.5 truncate text-sm text-muted-foreground">{t.description}</p>
-                ) : (
-                  <p className="mt-0.5 text-sm text-muted-foreground/60">Sem descrição</p>
-                )}
-              </Link>
-
-              <div className="hidden shrink-0 items-center gap-2 sm:flex">
-                <Badge variant="secondary">
-                  <ListChecks className="size-3" />
-                  {t.questionCount} {t.questionCount === 1 ? "pergunta" : "perguntas"}
-                </Badge>
-                <Badge variant="outline">v{t.version}</Badge>
+                <Link to={`/checklists/${chk.id}`} className="min-w-0 flex-1 space-y-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="truncate font-semibold text-base group-hover:text-primary transition-colors">
+                      {chk.name}
+                    </span>
+                    {!chk.isActive && <Badge variant="muted">Inativo</Badge>}
+                    <Badge variant="secondary" className="font-mono text-xs">
+                      v{chk.version}
+                    </Badge>
+                  </div>
+                  {chk.sourceForm ? (
+                    <p className="truncate font-mono text-xs text-muted-foreground">{chk.sourceForm}</p>
+                  ) : null}
+                  {chk.description ? (
+                    <p className="truncate text-xs text-muted-foreground">{chk.description}</p>
+                  ) : null}
+                </Link>
               </div>
 
-              {has("templates.edit") && (
-                <div className="flex shrink-0 items-center gap-0.5 opacity-60 transition-opacity group-hover:opacity-100">
-                  <Button variant="ghost" size="icon" aria-label="Editar" onClick={() => navigate(`/checklists/${t.id}`)}>
-                    <Pencil />
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    aria-label="Excluir"
-                    disabled={deletingId === t.id}
-                    className="text-muted-foreground hover:text-destructive"
-                    onClick={() => handleDelete(t.id, t.name)}
-                  >
-                    <Trash2 />
-                  </Button>
-                </div>
-              )}
+              <div className="flex shrink-0 items-center gap-3">
+                <Badge variant="outline" className="gap-1.5 font-medium text-xs">
+                  <ListChecks className="size-3.5 text-primary" />
+                  {chk.questionCount} {chk.questionCount === 1 ? "pergunta" : "perguntas"}
+                </Badge>
+
+                {has("templates.edit") && (
+                  <div className="flex items-center gap-0.5">
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="size-8"
+                      title={t("common.edit")}
+                      onClick={() => navigate(`/checklists/${chk.id}`)}
+                    >
+                      <Pencil className="size-4" />
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="size-8 text-muted-foreground hover:text-destructive"
+                      title={t("common.delete")}
+                      onClick={() => setDeletingItem({ id: chk.id, name: chk.name })}
+                    >
+                      <Trash2 className="size-4" />
+                    </Button>
+                  </div>
+                )}
+              </div>
             </Card>
           ))}
         </div>
       )}
+
+      <ConfirmModal
+        open={!!deletingItem}
+        title={t("dialogs.deleteTitle")}
+        description={deletingItem ? `Deseja realmente excluir o checklist "${deletingItem.name}"?` : ""}
+        confirmLabel={t("common.delete")}
+        cancelLabel={t("common.cancel")}
+        variant="danger"
+        loading={isDeleting}
+        onConfirm={confirmDelete}
+        onCancel={() => setDeletingItem(null)}
+      />
     </div>
   );
 }

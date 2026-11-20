@@ -48,6 +48,8 @@ export function AdminLayout() {
   );
 }
 
+import { LanguageSwitcher } from "@/components/LanguageSwitcher";
+
 /**
  * Deliberately minimal — the inspector persona (web or mobile) should never
  * see admin density. One header, one big content area for the queue/wizard.
@@ -60,6 +62,7 @@ export function InspectorShell() {
         <div className="mx-auto flex h-16 max-w-xl items-center justify-between px-5">
           <img src="/logo.jpg" alt="Inspev" className="h-8 w-auto rounded-md shadow-soft" />
           <div className="flex items-center gap-3">
+            <LanguageSwitcher />
             <span className="text-sm text-muted-foreground">{session?.user.name}</span>
             <Button variant="ghost" size="sm" onClick={logout}>Sair</Button>
           </div>

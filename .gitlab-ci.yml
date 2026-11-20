@@ -1,0 +1,46 @@
+# CD pipeline: on every push to main, typecheck the whole monorepo, then
+# trigger a Render deploy (API) and a Vercel deploy (web) via their Deploy
+# Hooks. Deploy Hooks (not Render/Vercel's native "connect repo" auto-deploy)
+# because this GitLab instance is self-hosted — neither provider's one-click
+# git integration reaches it, only gitlab.com/github.com.
+#
+# Required CI/CD variables (Settings > CI/CD > Variables, masked + protected,
+# scoped to the `main` branch) — see the two "fail with a clear message if
+# unset" guards below for exactly what's needed and why nothing is hardcoded
+# here:
+#   RENDER_DEPLOY_HOOK_URL  — inspev-api service > Settings > Deploy Hook
+#   VERCEL_DEPLOY_HOOK_URL  — inspev-mvp project > Settings > Git > Deploy Hooks (branch: main)
+
+stages:
+  - verify
+  - deploy
+
+typecheck:
+  stage: verify
+  image: oven/bun:1
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "main"'
+  script:
+    - bun install --frozen-lockfile
+    - bun run typecheck
+
+deploy:
+  stage: deploy
+  image: alpine:3
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "main"'
+  needs: ["typecheck"]
+  script:
+    - apk add --no-cache curl
+    - |
+      if [ -z "$RENDER_DEPLOY_HOOK_URL" ]; then
+        echo "RENDER_DEPLOY_HOOK_URL is not set — add it under Settings > CI/CD > Variables (masked, protected)." >&2
+        exit 1
+      fi
+    - |
+      if [ -z "$VERCEL_DEPLOY_HOOK_URL" ]; then
+        echo "VERCEL_DEPLOY_HOOK_URL is not set — add it under Settings > CI/CD > Variables (masked, protected)." >&2
+        exit 1
+      fi
+    - curl -fsS -X POST "$RENDER_DEPLOY_HOOK_URL" && echo "Render deploy triggered (inspev-api)"
+    - curl -fsS -X POST "$VERCEL_DEPLOY_HOOK_URL" && echo "Vercel deploy triggered (inspev-mvp)"

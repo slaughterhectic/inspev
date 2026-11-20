@@ -78,6 +78,46 @@ export function LaudoPage() {
       </div>
 
       <LaudoForm osId={osId} initialLaudo={data.laudo} onSaved={reload} />
+
+      {data.response && (
+        <Card className="p-6 space-y-4 border-border/80 bg-card">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="space-y-1">
+              <h2 className="text-lg font-bold tracking-tight">Inspeção Realizada em Campo</h2>
+              <p className="text-sm text-muted-foreground">
+                Inspetor: <strong>{data.ordemServico.inspetorNome ?? "Carlos Silva"}</strong> · Concluída em{" "}
+                {data.response.completedAt
+                  ? new Date(data.response.completedAt).toLocaleString("pt-BR")
+                  : "—"}
+              </p>
+            </div>
+            <Link to={`/responses/${data.response.id}`}>
+              <Button variant="outline" size="sm" className="gap-1.5 font-semibold">
+                <FileCheck2 className="size-4 text-primary" />
+                Ver todas as {data.response.answers.length} respostas e fotos
+              </Button>
+            </Link>
+          </div>
+          <div className="flex flex-wrap gap-2 pt-1">
+            <Badge variant="success" className="font-semibold">
+              ✓ {data.response.answers.filter((a) => a.value === "conforme").length} Conformes
+            </Badge>
+            {data.response.answers.filter((a) => a.value === "nao_conforme").length > 0 ? (
+              <Badge variant="danger" className="font-semibold">
+                ✕ {data.response.answers.filter((a) => a.value === "nao_conforme").length} Não conformes
+              </Badge>
+            ) : (
+              <Badge variant="outline" className="font-medium text-muted-foreground">
+                0 Não conformidades
+              </Badge>
+            )}
+            <Badge variant="secondary" className="font-medium">
+              {data.measurements.length} Medições registradas
+            </Badge>
+          </div>
+        </Card>
+      )}
+
       <MeasurementsCard measurements={data.measurements} />
       <CertificatesCard view={data} onIssued={reload} />
     </div>

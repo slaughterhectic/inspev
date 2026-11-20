@@ -2,7 +2,9 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { createBrowserRouter, RouterProvider } from "react-router-dom";
 import "./index.css";
+import "@/lib/i18n";
 import { SessionProvider } from "@/lib/session";
+import { ToastProvider } from "@/components/ui/toast";
 import { RequireAuth, RoleAwareShell, HomeRoute } from "./App";
 import { RouteErrorBoundary } from "@/components/RouteErrorBoundary";
 import { LoginPage } from "./routes/LoginPage";
@@ -62,7 +64,9 @@ const router = createBrowserRouter([
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <SessionProvider>
-      <RouterProvider router={router} />
+      <ToastProvider>
+        <RouterProvider router={router} />
+      </ToastProvider>
     </SessionProvider>
   </StrictMode>,
 );

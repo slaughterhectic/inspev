@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import { ArrowLeft, Building2, FileText, type LucideIcon, StickyNote, Truck, UserCheck, Wrench } from "lucide-react";
+import { ArrowLeft, Building2, Download, FileText, type LucideIcon, StickyNote, Truck, UserCheck, Wrench } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
 import {
   INSPECTION_KIND_LABELS,
@@ -14,6 +14,7 @@ import {
   ApiError,
   createOrdem,
   getOrdem,
+  laudoPdfUrl,
   listChecklists,
   listInspectors,
   updateOrdem,
@@ -200,17 +201,37 @@ export function OrdemServicoEditorPage({ mode }: { mode: "create" | "edit" }) {
           </h1>
         </div>
         {mode === "edit" && loaded.data && (
-          <>
+          <div className="flex items-center gap-2">
             {has("laudos.view") && (
-              <Button type="button" variant="outline" size="sm" onClick={() => navigate(`/ordens-servico/${id}/laudo`)}>
-                <FileText />
-                Ver laudo
-              </Button>
+              <>
+                <Button
+                  type="button"
+                  variant="default"
+                  size="sm"
+                  className="font-semibold gap-1.5 shadow-xs"
+                  onClick={() => navigate(`/ordens-servico/${id}/laudo`)}
+                >
+                  <FileText className="size-4" />
+                  Ver laudo
+                </Button>
+                <a href={laudoPdfUrl(id!)} target="_blank" rel="noreferrer">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="font-semibold gap-1.5"
+                    title="Baixar laudo em PDF"
+                  >
+                    <Download className="size-4" />
+                    Baixar PDF
+                  </Button>
+                </a>
+              </>
             )}
-            <Badge variant={OS_STATUS_VARIANT[loaded.data.status]} className="shrink-0">
+            <Badge variant={OS_STATUS_VARIANT[loaded.data.status]} className="shrink-0 font-semibold">
               {OS_STATUS_LABELS[loaded.data.status]}
             </Badge>
-          </>
+          </div>
         )}
       </div>
 

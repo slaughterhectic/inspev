@@ -496,31 +496,107 @@ export function ChecklistEditorPage({ mode }: { mode: "create" | "edit" }) {
   );
 }
 
+const QUICK_PHOTO_PRESETS = [
+  "Foto do item",
+  "Visão geral",
+  "Detalhe / Avaria",
+  "Chassi",
+  "Placa",
+  "Painel / Hodômetro",
+];
+
 function PhotoSlotsEditor({ slots, onChange }: { slots: string[]; onChange: (slots: string[]) => void }) {
   const [draft, setDraft] = useState("");
+  const isRequired = slots.length > 0;
 
-  function add() {
-    const v = draft.trim();
+  function add(value?: string) {
+    const v = (value || draft).trim();
     if (!v || slots.includes(v)) return;
     onChange([...slots, v]);
-    setDraft("");
+    if (!value) setDraft("");
+  }
+
+  function toggleRequirePhoto() {
+    if (isRequired) {
+      onChange([]);
+    } else {
+      onChange(["Foto do item"]);
+    }
   }
 
   return (
-    <div className="space-y-1.5">
-      <Label className="text-xs">Fotos obrigatórias (opcional)</Label>
-      <div className="flex flex-wrap gap-1.5">
-        {slots.map((s) => (
-          <span key={s} className="inline-flex items-center gap-1 rounded-full border border-border bg-muted/60 px-2.5 py-1 text-xs">
-            <Camera className="size-3" />
-            {s}
-            <button type="button" onClick={() => onChange(slots.filter((x) => x !== s))} aria-label={`Remover ${s}`}>
-              <X className="size-3" />
-            </button>
-          </span>
-        ))}
+    <div className="space-y-2.5 rounded-xl border border-border/80 bg-muted/20 p-3.5 transition-colors">
+      <div className="flex items-center justify-between">
+        <div className="flex items-center gap-2">
+          <Camera className={cn("size-4", isRequired ? "text-amber-400" : "text-muted-foreground")} />
+          <Label className="text-xs font-semibold cursor-pointer text-foreground" onClick={toggleRequirePhoto}>
+            Exigir foto nesta verificação
+          </Label>
+        </div>
+        <button
+          type="button"
+          onClick={toggleRequirePhoto}
+          className={cn(
+            "rounded-full px-2.5 py-0.5 text-xs font-bold transition-all border",
+            isRequired
+              ? "bg-amber-500/20 text-amber-300 border-amber-500/50 shadow-xs"
+              : "bg-muted text-muted-foreground border-border hover:bg-accent hover:text-foreground",
+          )}
+        >
+          {isRequired ? "Foto obrigatória" : "Sem foto (opcional)"}
+        </button>
       </div>
-      <div className="flex gap-2">
+
+      {/* Preset quick buttons */}
+      <div className="space-y-1.5">
+        <p className="text-[11px] text-muted-foreground font-medium">Sugestões rápidas de fotos:</p>
+        <div className="flex flex-wrap gap-1.5">
+          {QUICK_PHOTO_PRESETS.map((p) => {
+            const has = slots.includes(p);
+            return (
+              <button
+                key={p}
+                type="button"
+                onClick={() => (has ? onChange(slots.filter((x) => x !== p)) : add(p))}
+                className={cn(
+                  "inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-xs font-medium transition-all border",
+                  has
+                    ? "border-amber-500/50 bg-amber-500/20 text-amber-300 font-bold shadow-xs"
+                    : "border-border/80 bg-card text-muted-foreground hover:border-primary/50 hover:text-foreground",
+                )}
+              >
+                {has ? "✓" : "+"} {p}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Active photo slots badges */}
+      {slots.length > 0 && (
+        <div className="flex flex-wrap gap-1.5 pt-1 border-t border-border/50">
+          {slots.map((s) => (
+            <span
+              key={s}
+              className="inline-flex items-center gap-1.5 rounded-full border border-amber-500/40 bg-amber-500/10 px-3 py-1 text-xs font-semibold text-amber-300 shadow-xs"
+            >
+              <Camera className="size-3 text-amber-400" />
+              {s}
+              <button
+                type="button"
+                onClick={() => onChange(slots.filter((x) => x !== s))}
+                aria-label={`Remover ${s}`}
+                className="hover:text-white transition-colors"
+              >
+                <X className="size-3" />
+              </button>
+            </span>
+          ))}
+        </div>
+      )}
+
+      {/* Custom text input */}
+      <div className="flex gap-2 pt-1">
         <Input
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
@@ -530,11 +606,13 @@ function PhotoSlotsEditor({ slots, onChange }: { slots: string[]; onChange: (slo
               add();
             }
           }}
-          placeholder="Ex.: Visão geral"
+          placeholder="Outro ângulo ou foto personalizada (ex.: Detalhe do pneu)…"
           maxLength={80}
-          className="h-8 text-xs"
+          className="h-8 text-xs bg-card"
         />
-        <Button type="button" variant="outline" size="sm" onClick={add}>Adicionar</Button>
+        <Button type="button" variant="outline" size="sm" onClick={() => add()} className="h-8 text-xs font-semibold shrink-0">
+          Adicionar
+        </Button>
       </div>
     </div>
   );
