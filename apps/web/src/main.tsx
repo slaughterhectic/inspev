@@ -4,6 +4,7 @@ import { createBrowserRouter, RouterProvider } from "react-router-dom";
 import "./index.css";
 import { SessionProvider } from "@/lib/session";
 import { RequireAuth, RoleAwareShell, HomeRoute } from "./App";
+import { RouteErrorBoundary } from "@/components/RouteErrorBoundary";
 import { LoginPage } from "./routes/LoginPage";
 import { OrdensServicoListPage } from "./routes/OrdensServicoListPage";
 import { OrdemServicoEditorPage } from "./routes/OrdemServicoEditorPage";
@@ -22,12 +23,14 @@ import { InspectorScanPage } from "./routes/inspector/InspectorScanPage";
 import { InspectorFillPage } from "./routes/inspector/InspectorFillPage";
 
 const router = createBrowserRouter([
-  { path: "/login", element: <LoginPage /> },
+  { path: "/login", element: <LoginPage />, errorElement: <RouteErrorBoundary /> },
   {
     element: <RequireAuth />,
+    errorElement: <RouteErrorBoundary />,
     children: [
       {
         element: <RoleAwareShell />,
+        errorElement: <RouteErrorBoundary />,
         children: [
           // Admin / back-office
           { path: "/", element: <HomeRoute /> },

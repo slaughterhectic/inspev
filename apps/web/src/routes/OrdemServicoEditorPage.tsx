@@ -193,9 +193,11 @@ export function OrdemServicoEditorPage({ mode }: { mode: "create" | "edit" }) {
         </Button>
         <div className="min-w-0 flex-1">
           <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
-            {mode === "edit" ? loaded.data && fmtOsNumero(loaded.data.numero) : "Nova ordem de serviço"}
+            <span>{mode === "edit" ? (loaded.data ? fmtOsNumero(loaded.data.numero) : "") : "Nova ordem de serviço"}</span>
           </p>
-          <h1 className="truncate text-2xl font-semibold tracking-tight">{clienteNome.trim() || "Cliente não informado"}</h1>
+          <h1 className="truncate text-2xl font-semibold tracking-tight">
+            <span>{clienteNome.trim() || "Cliente não informado"}</span>
+          </h1>
         </div>
         {mode === "edit" && loaded.data && (
           <>
@@ -386,8 +388,7 @@ export function OrdemServicoEditorPage({ mode }: { mode: "create" | "edit" }) {
               <option value="">Nenhum</option>
               {checklistOptions.map((c) => (
                 <option key={c.id} value={c.id}>
-                  {c.name}
-                  {c.serviceType == null ? " (genérico)" : ""}
+                  {`${c.name}${c.serviceType == null ? " (genérico)" : ""}`}
                 </option>
               ))}
             </Select>

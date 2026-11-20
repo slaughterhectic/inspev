@@ -11,7 +11,7 @@
  *
  * Idempotent: skips if a template with the same name already exists.
  */
-import { MEASUREMENT_BY_CODE, type NewChecklistTemplate, type NewQuestion } from "@inspec/schema";
+import { MEASUREMENT_BY_CODE, type NewChecklistTemplate, type NewQuestion } from "@inspev/schema";
 import { insertTemplate, listTemplates } from "../apps/api/src/modules/checklists/checklist.repo";
 
 const NAME = "Inspeção Técnica de Veículos Leves (FORM-TEC-002.1)";
