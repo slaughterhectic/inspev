@@ -14,7 +14,7 @@
         "buildType": "apk"
       },
       "env": {
-        "EXPO_PUBLIC_API_URL": "https://inspec-demo.indiagate.tech/api"
+        "EXPO_PUBLIC_API_URL": "https://inspev-api.onrender.com"
       }
     },
     "production": {
@@ -23,7 +23,7 @@
         "buildType": "app-bundle"
       },
       "env": {
-        "EXPO_PUBLIC_API_URL": "https://inspec-demo.indiagate.tech/api"
+        "EXPO_PUBLIC_API_URL": "https://inspev-api.onrender.com"
       }
     }
   },
