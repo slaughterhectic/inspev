@@ -6,7 +6,8 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { useSession } from "@/lib/session";
-import { listOrdens, listNonConformities, laudoPdfUrl } from "@/lib/api";
+import { listOrdens, listNonConformities, fetchLaudoPdfBlobUrl } from "@/lib/api";
+import { PdfLinkButton } from "@/components/PdfLinkButton";
 import type { OrdemServicoSummary, NonConformitySummary } from "@inspev/schema";
 import { OS_STATUS_VARIANT, fmtOsNumero } from "@/lib/utils";
 
@@ -35,13 +36,13 @@ export function DashboardPage() {
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <div className="flex items-center gap-2.5">
-            <h1 className="text-3xl font-bold tracking-tight">Olá, {session?.user.name.split(" ")[0]}</h1>
+            <h1 className="text-3xl font-bold tracking-tight">{t("dashboard.greeting", { name: session?.user.name.split(" ")[0] })}</h1>
             <span className="inline-flex items-center gap-1.5 rounded-full border border-conforme/30 bg-conforme/10 px-2 py-0.5 text-xs font-semibold text-conforme">
               <span className="size-2 rounded-full bg-conforme animate-pulse" />
-              Ao vivo
+              {t("dashboard.live")}
             </span>
           </div>
-          <p className="mt-1 text-sm text-muted-foreground">Painel de controle INSPEV — visão geral das operações em campo.</p>
+          <p className="mt-1 text-sm text-muted-foreground">{t("dashboard.subtitle")}</p>
         </div>
         {has("os.create") && (
           <Link to="/ordens-servico/nova">
@@ -56,19 +57,19 @@ export function DashboardPage() {
       <div className="grid gap-4 sm:grid-cols-3">
         <Card className="border-border/80 bg-card p-5">
           <CardHeader className="p-0 pb-2">
-            <CardDescription className="font-semibold text-xs text-muted-foreground uppercase tracking-wider">Ordens em andamento</CardDescription>
+            <CardDescription className="font-semibold text-xs text-muted-foreground uppercase tracking-wider">{t("dashboard.statOpenOrders")}</CardDescription>
             <CardTitle className="text-3xl font-bold text-foreground">{ordens === null ? "—" : abertas.length}</CardTitle>
           </CardHeader>
         </Card>
         <Card className="border-border/80 bg-card p-5">
           <CardHeader className="p-0 pb-2">
-            <CardDescription className="font-semibold text-xs text-muted-foreground uppercase tracking-wider">Total de Ordens de Serviço</CardDescription>
+            <CardDescription className="font-semibold text-xs text-muted-foreground uppercase tracking-wider">{t("dashboard.statTotalOrders")}</CardDescription>
             <CardTitle className="text-3xl font-bold text-foreground">{ordens === null ? "—" : ordens.length}</CardTitle>
           </CardHeader>
         </Card>
         <Card className="border-border/80 bg-card p-5">
           <CardHeader className="p-0 pb-2">
-            <CardDescription className="font-semibold text-xs text-muted-foreground uppercase tracking-wider">Não conformidades abertas</CardDescription>
+            <CardDescription className="font-semibold text-xs text-muted-foreground uppercase tracking-wider">{t("dashboard.statOpenNonConformities")}</CardDescription>
             <CardTitle className="text-3xl font-bold text-amber-400">{naoConformidades === null ? "—" : abertasRnc.length}</CardTitle>
           </CardHeader>
         </Card>
@@ -77,14 +78,14 @@ export function DashboardPage() {
       {has("os.view") && (
         <Card className="border-border/80 bg-card">
           <CardHeader className="flex flex-row items-center justify-between border-b border-border/60 py-4 px-6">
-            <CardTitle className="text-base font-bold">Ordens de serviço recentes</CardTitle>
+            <CardTitle className="text-base font-bold">{t("dashboard.recentOrders")}</CardTitle>
             <Link to="/ordens-servico" className="text-xs font-semibold text-primary hover:underline flex items-center gap-1">
-              Ver todas <ArrowRight className="size-3" />
+              {t("dashboard.viewAll")} <ArrowRight className="size-3" />
             </Link>
           </CardHeader>
           <CardContent className="p-4 space-y-2">
-            {ordens === null && <p className="text-sm text-muted-foreground p-3">Carregando…</p>}
-            {ordens?.length === 0 && <p className="text-sm text-muted-foreground p-3">Nenhuma ordem de serviço ainda.</p>}
+            {ordens === null && <p className="text-sm text-muted-foreground p-3">{t("common.loading")}</p>}
+            {ordens?.length === 0 && <p className="text-sm text-muted-foreground p-3">{t("workOrders.noneYet")}</p>}
             {ordens?.slice(0, 8).map((o) => {
               const hasReport = o.status === "aprovada" || o.status === "reprovada" || o.status === "emitida";
 
@@ -115,18 +116,16 @@ export function DashboardPage() {
                         <Link to={`/ordens-servico/${o.id}/laudo`}>
                           <Button size="sm" variant="outline" className="h-7 text-xs gap-1 font-bold text-primary">
                             <FileText className="size-3" />
-                            Laudo
+                            {t("dashboard.reportShort")}
                           </Button>
                         </Link>
-                        <a
-                          href={laudoPdfUrl(o.id)}
-                          target="_blank"
-                          rel="noreferrer"
-                          title="Baixar PDF"
+                        <PdfLinkButton
+                          fetchUrl={() => fetchLaudoPdfBlobUrl(o.id)}
+                          title={t("workOrders.downloadPdf")}
                           className="inline-flex size-7 items-center justify-center rounded-md border border-border hover:bg-accent text-primary"
                         >
                           <Download className="size-3" />
-                        </a>
+                        </PdfLinkButton>
                       </div>
                     )}
                   </div>

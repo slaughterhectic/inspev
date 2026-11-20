@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { useTranslation } from "react-i18next";
 import { ScanLine } from "lucide-react";
 import { WorkOrderQr } from "@inspev/schema";
 import { claimOrdem, ApiError } from "@/lib/api";
@@ -16,6 +17,7 @@ declare global {
 }
 
 export function InspectorScanPage() {
+  const { t } = useTranslation();
   const navigate = useNavigate();
   const videoRef = useRef<HTMLVideoElement>(null);
   const [error, setError] = useState<string | null>(null);
@@ -28,7 +30,7 @@ export function InspectorScanPage() {
     try {
       qr = WorkOrderQr.parse(JSON.parse(raw));
     } catch {
-      setError("QR inválido. Peça para a recepção mostrar o QR da ordem de serviço.");
+      setError(t("inspectorScan.invalidQr"));
       return;
     }
     setClaiming(true);
@@ -39,9 +41,9 @@ export function InspectorScanPage() {
     } catch (e) {
       setClaiming(false);
       if (e instanceof ApiError && e.status === 409) {
-        setError("Esta ordem já foi assumida por outro inspetor.");
+        setError(t("inspectorScan.alreadyClaimed"));
       } else {
-        setError(e instanceof Error ? e.message : "Não foi possível assumir a ordem.");
+        setError(e instanceof Error ? e.message : t("inspectorScan.claimError"));
       }
     }
   }
@@ -82,7 +84,7 @@ export function InspectorScanPage() {
         };
         raf = requestAnimationFrame(tick);
       } catch {
-        setError("Não foi possível abrir a câmera. Verifique a permissão do navegador.");
+        setError(t("inspectorScan.cameraError"));
       }
     })();
 
@@ -96,7 +98,7 @@ export function InspectorScanPage() {
 
   return (
     <div className="animate-in space-y-6 pb-8">
-      <h1 className="font-display text-2xl font-semibold">Escanear QR da ordem</h1>
+      <h1 className="font-display text-2xl font-semibold">{t("inspectorScan.title")}</h1>
 
       {supported ? (
         <Card className="overflow-hidden p-0">
@@ -105,7 +107,7 @@ export function InspectorScanPage() {
             <div className="pointer-events-none absolute inset-8 rounded-2xl border-2 border-white/60" />
             {claiming && (
               <div className="absolute inset-0 flex items-center justify-center bg-black/60 text-sm font-medium text-white">
-                Assumindo ordem…
+                {t("inspectorScan.claiming")}
               </div>
             )}
           </div>
@@ -114,15 +116,15 @@ export function InspectorScanPage() {
         <Card className="space-y-3 p-6 text-center">
           <ScanLine className="mx-auto size-8 text-muted-foreground" />
           <p className="text-sm text-muted-foreground">
-            Não foi possível abrir a câmera de leitura neste navegador — peça para digitar o código da ordem de serviço.
+            {t("inspectorScan.cameraUnsupported")}
           </p>
-          <Input value={manualId} onChange={(e) => setManualId(e.target.value)} placeholder="ID da ordem de serviço" />
+          <Input value={manualId} onChange={(e) => setManualId(e.target.value)} placeholder={t("inspectorScan.manualIdPlaceholder")} />
           <Button
             className="w-full"
             disabled={!manualId.trim() || claiming}
             onClick={() => void handlePayload(JSON.stringify({ v: 1, ordemServicoId: manualId.trim() }))}
           >
-            {claiming ? "Assumindo…" : "Assumir ordem"}
+            {claiming ? t("inspectorScan.claimingShort") : t("inspectorScan.claim")}
           </Button>
         </Card>
       )}
@@ -131,7 +133,7 @@ export function InspectorScanPage() {
         <p className="text-center text-sm text-nao-conforme">{error}</p>
       )}
 
-      <Button variant="outline" size="lg" className="w-full" onClick={() => navigate("/minhas-os")}>Cancelar</Button>
+      <Button variant="outline" size="lg" className="w-full" onClick={() => navigate("/minhas-os")}>{t("common.cancel")}</Button>
     </div>
   );
 }

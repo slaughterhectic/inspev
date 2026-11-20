@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
+import { useTranslation } from "react-i18next";
 import { Camera, Check, ChevronLeft, ChevronRight, Loader2 } from "lucide-react";
 import {
-  ANSWER_LABELS,
   deriveNumericVerdict,
   formatLimitRange,
   type AnswerValue,
@@ -27,7 +27,7 @@ type AnswerDraft = {
 
 type StageGroup = { id: string | null; name: string; questions: Question[] };
 
-function groupStages(template: ChecklistTemplate): StageGroup[] {
+function groupStages(template: ChecklistTemplate, otherStageLabel: string): StageGroup[] {
   if (!template.stages || template.stages.length === 0) {
     return [{ id: null, name: template.name, questions: template.questions }];
   }
@@ -38,7 +38,7 @@ function groupStages(template: ChecklistTemplate): StageGroup[] {
     questions: template.questions.filter((q) => q.stageId === s.id),
   }));
   const orphans = template.questions.filter((q) => !ordered.some((s) => s.id === q.stageId));
-  if (orphans.length > 0) groups.push({ id: null, name: "Outras", questions: orphans });
+  if (orphans.length > 0) groups.push({ id: null, name: otherStageLabel, questions: orphans });
   return groups.filter((g) => g.questions.length > 0);
 }
 
@@ -71,6 +71,12 @@ function parseNum(t?: string): number | null {
 }
 
 const ANSWER_ORDER: AnswerValue[] = ["conforme", "atencao", "nao_conforme", "nao_se_aplica"];
+const ANSWER_LABEL_KEY: Record<AnswerValue, string> = {
+  conforme: "laudo.conforming",
+  atencao: "laudo.attention",
+  nao_conforme: "laudo.nonConforming",
+  nao_se_aplica: "laudo.notApplicable",
+};
 const VERDICT_CLASS: Record<AnswerValue, string> = {
   conforme: "text-conforme border-conforme",
   atencao: "text-atencao border-atencao",
@@ -98,6 +104,7 @@ function missingPhotoCount(q: Question, a: AnswerDraft | undefined): number {
 }
 
 export function InspectorFillPage() {
+  const { t } = useTranslation();
   const { osId = "" } = useParams();
   const navigate = useNavigate();
 
@@ -125,21 +132,21 @@ export function InspectorFillPage() {
 
         const ordem = await getOrdem(osId);
         if (!ordem.checklistTemplateId) {
-          setError("Esta ordem de serviço ainda não tem um checklist definido.");
+          setError(t("inspectorFill.noTemplateError"));
           return;
         }
-        const t = await getChecklist(ordem.checklistTemplateId);
+        const tmpl = await getChecklist(ordem.checklistTemplateId);
         const base: Record<string, AnswerDraft> = Object.fromEntries(
-          t.questions.map((q) => [
+          tmpl.questions.map((q) => [
             q.id,
             q.kind === "conformidade" ? { value: "conforme" as AnswerValue, note: "", photos: {} } : { note: "", photos: {} },
           ]),
         );
         setAnswers(saved ? { ...base, ...saved.answers } : base);
         setOs(ordem);
-        setTemplate(t);
+        setTemplate(tmpl);
       } catch (e) {
-        setError(e instanceof Error ? e.message : "Falha ao carregar a inspeção.");
+        setError(e instanceof Error ? e.message : t("inspectorFill.loadError"));
       }
     })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -157,7 +164,7 @@ export function InspectorFillPage() {
     return () => clearTimeout(timer);
   }, [answers, template, storageKey]);
 
-  const stages = useMemo(() => (template ? groupStages(template) : []), [template]);
+  const stages = useMemo(() => (template ? groupStages(template, t("inspectorFill.otherStage")) : []), [template, t]);
   const currentStage = stages[stageIndex];
 
   function update(qid: string, patch: Partial<AnswerDraft>) {
@@ -186,7 +193,7 @@ export function InspectorFillPage() {
         return { ...prev, [q.id]: { ...current, photos: { ...current.photos, [slot]: photoPath } } };
       });
     } catch (e) {
-      alert(e instanceof Error ? e.message : "Falha ao enviar a foto.");
+      alert(e instanceof Error ? e.message : t("inspectorFill.photoUploadError"));
     } finally {
       setUploading((u) => {
         const next = new Set(u);
@@ -206,7 +213,7 @@ export function InspectorFillPage() {
     const incompleteStage = stages.findIndex((s) => stageIncomplete(s) > 0);
     if (incompleteStage >= 0) {
       setStageIndex(incompleteStage);
-      alert(`Complete a etapa "${stages[incompleteStage]!.name}" antes de enviar.`);
+      alert(t("inspectorFill.completeStageFirst", { stage: stages[incompleteStage]!.name }));
       return;
     }
     setSubmitting(true);
@@ -241,7 +248,7 @@ export function InspectorFillPage() {
       setTimeout(() => navigate("/minhas-os"), 1800);
     } catch (e) {
       setSubmitting(false);
-      alert(e instanceof Error ? e.message : "Falha ao enviar a inspeção.");
+      alert(e instanceof Error ? e.message : t("inspectorFill.submitError"));
     }
   }
 
@@ -249,7 +256,7 @@ export function InspectorFillPage() {
     return (
       <div className="space-y-4 text-center">
         <p className="text-sm text-destructive">{error}</p>
-        <Button variant="outline" onClick={() => navigate("/minhas-os")}>Voltar</Button>
+        <Button variant="outline" onClick={() => navigate("/minhas-os")}>{t("common.back")}</Button>
       </div>
     );
   }
@@ -267,8 +274,8 @@ export function InspectorFillPage() {
         <div className="flex size-20 items-center justify-center rounded-full bg-conforme/15 text-conforme">
           <Check className="size-10" />
         </div>
-        <h1 className="font-display text-2xl font-semibold">Inspeção enviada!</h1>
-        <p className="text-sm text-muted-foreground">Voltando para suas ordens…</p>
+        <h1 className="font-display text-2xl font-semibold">{t("inspectorFill.submittedTitle")}</h1>
+        <p className="text-sm text-muted-foreground">{t("inspectorFill.submittedSubtitle")}</p>
       </div>
     );
   }
@@ -280,7 +287,7 @@ export function InspectorFillPage() {
     <div className="animate-in space-y-6 pb-28">
       <div>
         <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-          Etapa {stageIndex + 1} de {stages.length}
+          {t("inspectorFill.stageProgress", { current: stageIndex + 1, total: stages.length })}
         </p>
         <h1 className="font-display text-xl font-semibold">{currentStage.name}</h1>
         <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-muted">
@@ -345,7 +352,7 @@ export function InspectorFillPage() {
                                 className={cn("h-9 rounded-md border bg-card px-1 text-xs", a?.value ? VERDICT_CLASS[a.value] : "border-input")}
                               >
                                 <option value="">—</option>
-                                {ANSWER_ORDER.map((v) => <option key={v} value={v}>{ANSWER_LABELS[v]}</option>)}
+                                {ANSWER_ORDER.map((v) => <option key={v} value={v}>{t(ANSWER_LABEL_KEY[v])}</option>)}
                               </select>
                             )}
                           </td>
@@ -364,15 +371,15 @@ export function InspectorFillPage() {
         <div className="mx-auto flex max-w-xl items-center gap-2">
           <Button variant="outline" size="lg" className="flex-1" disabled={stageIndex === 0} onClick={() => setStageIndex((i) => i - 1)}>
             <ChevronLeft />
-            Anterior
+            {t("inspectorFill.previous")}
           </Button>
           {isLastStage ? (
             <Button size="lg" className="flex-1" disabled={submitting} onClick={handleFinish}>
-              {submitting ? "Enviando…" : "Finalizar inspeção"}
+              {submitting ? t("inspectorFill.submitting") : t("inspectorFill.finish")}
             </Button>
           ) : (
             <Button size="lg" className="flex-1" onClick={() => setStageIndex((i) => i + 1)}>
-              Próxima etapa
+              {t("inspectorFill.nextStage")}
               <ChevronRight />
             </Button>
           )}
@@ -399,6 +406,7 @@ function QuestionCard({
   onToggleNa: () => void;
   onPhoto: (slot: number, file: File | null) => void;
 }) {
+  const { t } = useTranslation();
   const [noteOpen, setNoteOpen] = useState(Boolean(a?.note));
   const missing = missingPhotoCount(q, a);
 
@@ -420,7 +428,7 @@ function QuestionCard({
                   selected ? VERDICT_BG[v] : cn("bg-card", VERDICT_CLASS[v]),
                 )}
               >
-                {ANSWER_LABELS[v]}
+                {t(ANSWER_LABEL_KEY[v])}
               </button>
             );
           })}
@@ -451,19 +459,19 @@ function QuestionCard({
             </button>
           </div>
           <div className="flex items-center justify-between text-xs">
-            {formatLimitRange(q.min, q.max, q.unit) && <span className="text-muted-foreground">Faixa: {formatLimitRange(q.min, q.max, q.unit)}</span>}
-            {a?.value && a.value !== "nao_se_aplica" && <span className={cn("font-bold", VERDICT_CLASS[a.value].split(" ")[0])}>{ANSWER_LABELS[a.value]}</span>}
+            {formatLimitRange(q.min, q.max, q.unit) && <span className="text-muted-foreground">{t("response.range", { range: formatLimitRange(q.min, q.max, q.unit) })}</span>}
+            {a?.value && a.value !== "nao_se_aplica" && <span className={cn("font-bold", VERDICT_CLASS[a.value].split(" ")[0])}>{t(ANSWER_LABEL_KEY[a.value])}</span>}
           </div>
         </div>
       )}
 
       {q.kind === "texto_livre" && (
-        <Textarea value={a?.textValue ?? ""} onChange={(e) => onChange({ textValue: e.target.value })} placeholder="Resposta" rows={3} />
+        <Textarea value={a?.textValue ?? ""} onChange={(e) => onChange({ textValue: e.target.value })} placeholder={t("inspectorFill.freeTextPlaceholder")} rows={3} />
       )}
 
       {q.photoSlots.length > 0 && (
         <div className="space-y-1.5">
-          {missing > 0 && <p className="text-xs font-medium text-destructive">Faltam {missing} foto(s)</p>}
+          {missing > 0 && <p className="text-xs font-medium text-destructive">{t("inspectorFill.missingPhotos", { count: missing })}</p>}
           <div className="flex flex-wrap gap-2">
             {q.photoSlots.map((label, i) => {
               const path = a?.photos[i];
@@ -495,9 +503,9 @@ function QuestionCard({
       )}
 
       <button type="button" onClick={() => setNoteOpen((v) => !v)} className="text-xs font-medium text-muted-foreground hover:text-foreground">
-        + observação
+        {t("inspectorFill.addNote")}
       </button>
-      {noteOpen && <Textarea value={a?.note ?? ""} onChange={(e) => onChange({ note: e.target.value })} placeholder="Observação (opcional)" rows={2} />}
+      {noteOpen && <Textarea value={a?.note ?? ""} onChange={(e) => onChange({ note: e.target.value })} placeholder={t("inspectorFill.notePlaceholder")} rows={2} />}
     </Card>
   );
 }

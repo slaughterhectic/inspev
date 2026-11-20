@@ -55,8 +55,18 @@ export async function getOrdem(id: string): Promise<OrdemServicoSummary> {
 }
 
 export async function createOrdem(input: NewOrdemServico): Promise<OrdemServico> {
+  // Picking an inspector + checklist at creation time is the same commitment
+  // `atribuirOrdem` makes later — without this, an OS created with both already
+  // filled in would sit at "aberta" and never show up in that inspector's
+  // queue (`listAssignedTo` only pulls "atribuida"/"em_inspecao").
+  // Cast: the schema narrows creation-time status to "rascunho" | "aberta" so a
+  // client can't request any other state directly — "atribuida" here comes
+  // only from this trusted server-side bump, never from `input` itself.
+  const status = (
+    input.status === "aberta" && input.inspetorId && input.checklistTemplateId ? "atribuida" : input.status
+  ) as NewOrdemServico["status"];
   try {
-    return await repo.insertOrdem(input);
+    return await repo.insertOrdem({ ...input, status });
   } catch (e) {
     rethrowFk(e);
   }

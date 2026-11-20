@@ -287,8 +287,30 @@ export async function getResponse(id: string) {
   const res = await client.responses[":id"].$get({ param: { id } });
   return unwrap(res, ChecklistResponse);
 }
-export function photoUrl(responseId: string, questionId: string, file: string) {
-  return `${API_URL}/responses/${responseId}/photos/${questionId}/${file}`;
+/**
+ * Fetches a protected binary endpoint (a PDF or photo) with the same auth
+ * headers the typed client sends, and returns an object URL. Needed because
+ * these are opened via plain navigation / `<a href>` / `<img src>` in the
+ * UI — none of which can carry the custom session/device header, so a bare
+ * URL to these endpoints always came back "Missing session" in production
+ * (reachable here, but not visible from a dev box pointed at localhost).
+ * Caller owns the returned URL; revoke it (`URL.revokeObjectURL`) once done,
+ * though for a one-off open/download the tab holding it is usually enough.
+ */
+async function fetchAuthedBlobUrl(path: string): Promise<string> {
+  const headers: Record<string, string> = { [SCHEMA_VERSION_HEADER]: SCHEMA_VERSION };
+  const token = getSessionToken();
+  if (token) headers[SESSION_HEADER] = token;
+  const res = await fetch(`${API_URL}${path}`, { headers });
+  if (!res.ok) {
+    const body = (await res.json().catch(() => null)) as { message?: string } | null;
+    throw new ApiError(res.status, body?.message ?? `Erro ${res.status}`);
+  }
+  return URL.createObjectURL(await res.blob());
+}
+
+export function fetchPhotoBlobUrl(responseId: string, questionId: string, file: string) {
+  return fetchAuthedBlobUrl(`/responses/${responseId}/photos/${questionId}/${file}`);
 }
 
 // ---- Laudos ----
@@ -306,8 +328,8 @@ export async function saveLaudo(osId: string, input: UpsertOrdemServicoLaudo): P
   const res = await client.laudos[":osId"].$put({ param: { osId }, json: input });
   return unwrap<LaudoView>(res, LaudoView);
 }
-export function laudoPdfUrl(osId: string) {
-  return `${API_URL}/laudos/${osId}/pdf`;
+export function fetchLaudoPdfBlobUrl(osId: string) {
+  return fetchAuthedBlobUrl(`/laudos/${osId}/pdf`);
 }
 
 // ---- Certificates ----
@@ -324,8 +346,8 @@ export async function cancelCertificate(id: string) {
   const res = await client.certificates[":id"].cancel.$post({ param: { id } });
   return unwrap(res, Certificate);
 }
-export function certificatePdfUrl(id: string) {
-  return `${API_URL}/certificates/${id}/pdf`;
+export function fetchCertificatePdfBlobUrl(id: string) {
+  return fetchAuthedBlobUrl(`/certificates/${id}/pdf`);
 }
 
 // ---- Non-conformities ----

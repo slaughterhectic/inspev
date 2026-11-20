@@ -123,6 +123,19 @@ h6 {
   background: rgb(94 106 210 / 0.3);
 }
 
+/* Chrome/WebKit ignore the app's own background on autofilled fields and
+   paint their own (light, theme-unaware) fill instead. The only reliable
+   override is this inset-shadow trick, paired with a near-instant transition
+   delay so the swap doesn't visibly flash when autofill kicks in. */
+input:-webkit-autofill,
+input:-webkit-autofill:hover,
+input:-webkit-autofill:focus {
+  -webkit-text-fill-color: var(--color-foreground);
+  -webkit-box-shadow: 0 0 0px 1000px var(--color-card) inset;
+  box-shadow: 0 0 0px 1000px var(--color-card) inset;
+  transition: background-color 9999s ease-in-out 0s;
+}
+
 .font-display {
   font-family: var(--font-display);
 }

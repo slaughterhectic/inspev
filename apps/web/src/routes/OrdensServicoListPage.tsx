@@ -25,8 +25,9 @@ import {
   listInspectors,
   listChecklists,
   atribuirOrdem,
-  laudoPdfUrl,
+  fetchLaudoPdfBlobUrl,
 } from "@/lib/api";
+import { PdfLinkButton } from "@/components/PdfLinkButton";
 import { useAsync } from "@/hooks/useAsync";
 import { useSession } from "@/lib/session";
 import { useToast } from "@/components/ui/toast";
@@ -36,6 +37,7 @@ import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
+import { Portal } from "@/components/ui/portal";
 import { fmtOsNumero, OS_STATUS_VARIANT } from "@/lib/utils";
 
 const ASSIGNABLE_STATUSES = new Set<OrdemServicoStatus>(["aberta", "atribuida"]);
@@ -62,7 +64,7 @@ export function OrdensServicoListPage() {
   }, [reload]);
 
   if (!has("os.view")) {
-    return <p className="text-sm text-muted-foreground">{t("common.error")}: Sem permissão.</p>;
+    return <p className="text-sm text-muted-foreground">{t("common.error")}: {t("common.noPermission")}</p>;
   }
 
   async function confirmDelete() {
@@ -70,11 +72,11 @@ export function OrdensServicoListPage() {
     setIsDeleting(true);
     try {
       await deleteOrdem(deletingOs.id);
-      toast(`${fmtOsNumero(deletingOs.numero)} excluída com sucesso.`, "success");
+      toast(t("workOrders.deletedToast", { numero: fmtOsNumero(deletingOs.numero) }), "success");
       setDeletingOs(null);
       void reload();
     } catch (e) {
-      toast(e instanceof Error ? e.message : "Falha ao excluir.", "error");
+      toast(e instanceof Error ? e.message : t("common.deleteError"), "error");
     } finally {
       setIsDeleting(false);
     }
@@ -203,15 +205,13 @@ export function OrdensServicoListPage() {
                         <FileText className="size-3.5" />
                         {t("workOrders.viewReport")}
                       </Button>
-                      <a
-                        href={laudoPdfUrl(os.id)}
-                        target="_blank"
-                        rel="noreferrer"
+                      <PdfLinkButton
+                        fetchUrl={() => fetchLaudoPdfBlobUrl(os.id)}
                         title={t("workOrders.downloadPdf")}
                         className="inline-flex size-8 items-center justify-center rounded-md text-primary hover:bg-primary/20 transition-colors"
                       >
                         <Download className="size-3.5" />
-                      </a>
+                      </PdfLinkButton>
                     </div>
                   )}
 
@@ -271,7 +271,7 @@ export function OrdensServicoListPage() {
           onClose={() => setAssigning(null)}
           onAssigned={() => {
             setAssigning(null);
-            toast("OS atribuída com sucesso!", "success");
+            toast(t("workOrders.assignedToast"), "success");
             void reload();
           }}
         />
@@ -282,7 +282,7 @@ export function OrdensServicoListPage() {
       <ConfirmModal
         open={!!deletingOs}
         title={t("dialogs.deleteTitle")}
-        description={deletingOs ? `Deseja realmente excluir ${fmtOsNumero(deletingOs.numero)}?` : ""}
+        description={deletingOs ? t("workOrders.deleteConfirmNamed", { numero: fmtOsNumero(deletingOs.numero) }) : ""}
         confirmLabel={t("common.delete")}
         cancelLabel={t("common.cancel")}
         variant="danger"
@@ -299,6 +299,7 @@ function WorkOrderQrDialog({ os, onClose }: { os: OrdemServicoSummary; onClose: 
   const payload = JSON.stringify({ v: 1, ordemServicoId: os.id });
 
   return (
+    <Portal>
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4 animate-in fade-in duration-150" role="dialog" aria-modal="true" onClick={onClose}>
       <Card className="w-full max-w-sm space-y-5 p-6 text-center border-border/80 shadow-2xl bg-card" onClick={(e) => e.stopPropagation()}>
         <div className="space-y-1">
@@ -314,6 +315,7 @@ function WorkOrderQrDialog({ os, onClose }: { os: OrdemServicoSummary; onClose: 
         </Button>
       </Card>
     </div>
+    </Portal>
   );
 }
 
@@ -341,7 +343,7 @@ function AssignDialog({
 
   async function handleAssign() {
     if (!inspetorId || !checklistTemplateId) {
-      setError("Escolha o inspetor e o checklist.");
+      setError(t("workOrders.chooseInspectorAndChecklist"));
       return;
     }
     setSaving(true);
@@ -350,12 +352,13 @@ function AssignDialog({
       await atribuirOrdem(os.id, { inspetorId, checklistTemplateId });
       onAssigned();
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Falha ao atribuir.");
+      setError(e instanceof Error ? e.message : t("workOrders.assignError"));
       setSaving(false);
     }
   }
 
   return (
+    <Portal>
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4 animate-in fade-in duration-150" role="dialog" aria-modal="true" onClick={onClose}>
       <Card className="w-full max-w-md space-y-5 p-6 border-border/80 shadow-2xl bg-card" onClick={(e) => e.stopPropagation()}>
         <div className="space-y-1">
@@ -371,7 +374,7 @@ function AssignDialog({
         <div className="space-y-2">
           <Label htmlFor="assignInspetor">{t("workOrders.inspector")}</Label>
           <Select id="assignInspetor" value={inspetorId} onChange={(e) => setInspetorId(e.target.value)}>
-            <option value="">{t("common.search")}</option>
+            <option value="">{t("common.select")}</option>
             {inspectors.map((ins) => (
               <option key={ins.id} value={ins.id}>{ins.name}</option>
             ))}
@@ -381,10 +384,10 @@ function AssignDialog({
         <div className="space-y-2">
           <Label htmlFor="assignChecklist">{t("workOrders.checklist")}</Label>
           <Select id="assignChecklist" value={checklistTemplateId} onChange={(e) => setChecklistTemplateId(e.target.value)}>
-            <option value="">{t("common.search")}</option>
+            <option value="">{t("common.select")}</option>
             {checklists.map((c) => (
               <option key={c.id} value={c.id}>
-                {`${c.name}${c.serviceType == null ? " (genérico)" : ""}`}
+                {`${c.name}${c.serviceType == null ? t("workOrders.genericSuffix") : ""}`}
               </option>
             ))}
           </Select>
@@ -401,5 +404,6 @@ function AssignDialog({
         </div>
       </Card>
     </div>
+    </Portal>
   );
 }

@@ -1,7 +1,9 @@
 import * as React from "react";
+import { useTranslation } from "react-i18next";
 import { AlertTriangle, CheckCircle2, Info, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { Portal } from "@/components/ui/portal";
 import { cn } from "@/lib/utils";
 
 export type ConfirmDialogProps = {
@@ -20,16 +22,18 @@ export function ConfirmModal({
   open,
   title,
   description,
-  confirmLabel = "Confirmar",
-  cancelLabel = "Cancelar",
+  confirmLabel,
+  cancelLabel,
   variant = "default",
   loading = false,
   onConfirm,
   onCancel,
 }: ConfirmDialogProps) {
+  const { t } = useTranslation();
   if (!open) return null;
 
   return (
+    <Portal>
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4 animate-in fade-in duration-150"
       role="dialog"
@@ -44,7 +48,7 @@ export function ConfirmModal({
           type="button"
           onClick={onCancel}
           className="absolute right-4 top-4 text-muted-foreground hover:text-foreground transition-colors"
-          aria-label="Fechar"
+          aria-label={t("common.closeModal")}
         >
           <X className="size-4" />
         </button>
@@ -68,7 +72,7 @@ export function ConfirmModal({
 
         <div className="flex justify-end gap-2.5 pt-2">
           <Button type="button" variant="ghost" onClick={onCancel} disabled={loading}>
-            {cancelLabel}
+            {cancelLabel ?? t("common.cancel")}
           </Button>
           <Button
             type="button"
@@ -76,10 +80,11 @@ export function ConfirmModal({
             onClick={onConfirm}
             disabled={loading}
           >
-            {loading ? "Aguarde…" : confirmLabel}
+            {loading ? t("common.pleaseWait") : (confirmLabel ?? t("common.confirm"))}
           </Button>
         </div>
       </Card>
     </div>
+    </Portal>
   );
 }

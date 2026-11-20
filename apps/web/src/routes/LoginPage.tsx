@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
+import { useTranslation } from "react-i18next";
 import { useSession } from "@/lib/session";
 import { ApiError } from "@/lib/api";
 import { Button } from "@/components/ui/button";
@@ -9,6 +10,7 @@ import { FieldError } from "@/components/ui/field-error";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 
 export function LoginPage() {
+  const { t } = useTranslation();
   const { login } = useSession();
   const navigate = useNavigate();
   const [email, setEmail] = useState("");
@@ -24,7 +26,7 @@ export function LoginPage() {
       await login(email, password);
       navigate("/", { replace: true });
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : "Não foi possível entrar.");
+      setError(e instanceof ApiError ? e.message : t("login.genericError"));
     } finally {
       setSubmitting(false);
     }
@@ -38,13 +40,13 @@ export function LoginPage() {
         </div>
         <Card className="sheen shadow-lift">
           <CardHeader>
-            <CardTitle className="font-display text-xl">Entrar</CardTitle>
-            <CardDescription>Acesse o painel da INSPEV com seu e-mail e senha.</CardDescription>
+            <CardTitle className="font-display text-xl">{t("login.title")}</CardTitle>
+            <CardDescription>{t("login.description")}</CardDescription>
           </CardHeader>
           <CardContent>
             <form onSubmit={onSubmit} className="space-y-4">
               <div className="space-y-1.5">
-                <Label htmlFor="email">E-mail</Label>
+                <Label htmlFor="email">{t("inspectors.email")}</Label>
                 <Input
                   id="email"
                   type="email"
@@ -55,7 +57,7 @@ export function LoginPage() {
                 />
               </div>
               <div className="space-y-1.5">
-                <Label htmlFor="password">Senha</Label>
+                <Label htmlFor="password">{t("login.password")}</Label>
                 <Input
                   id="password"
                   type="password"
@@ -67,7 +69,7 @@ export function LoginPage() {
               </div>
               <FieldError>{error ?? undefined}</FieldError>
               <Button type="submit" className="w-full" disabled={submitting}>
-                {submitting ? "Entrando…" : "Entrar"}
+                {submitting ? t("login.submitting") : t("login.submit")}
               </Button>
             </form>
           </CardContent>

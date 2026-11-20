@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
+import { useTranslation } from "react-i18next";
 import { ArrowLeft, QrCode, ShieldOff, RefreshCw, CheckCircle2 } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
 import { NewInspector, type EnrollmentTicket } from "@inspev/schema";
@@ -28,6 +29,7 @@ function qrPayload(ticket: EnrollmentTicket): string {
 }
 
 export function InspectorEditorPage({ mode }: { mode: "create" | "edit" }) {
+  const { t } = useTranslation();
   const navigate = useNavigate();
   const { id } = useParams<{ id: string }>();
 
@@ -81,7 +83,7 @@ export function InspectorEditorPage({ mode }: { mode: "create" | "edit" }) {
         else if (/e-?mail/i.test(err.message)) setFieldError("email", err.message);
         else setSubmitError(err.message);
       } else {
-        setSubmitError(err instanceof Error ? err.message : "Falha ao salvar.");
+        setSubmitError(err instanceof Error ? err.message : t("inspectors.editor.saveError"));
       }
     } finally {
       setSaving(false);
@@ -94,10 +96,10 @@ export function InspectorEditorPage({ mode }: { mode: "create" | "edit" }) {
   if (mode === "edit" && loaded.error && !loaded.data) {
     return (
       <div className="space-y-4">
-        <p className="text-sm text-destructive">Não foi possível carregar: {loaded.error.message}</p>
+        <p className="text-sm text-destructive">{t("inspectors.editor.loadError", { message: loaded.error.message })}</p>
         <Button variant="outline" onClick={() => navigate("/inspetores")}>
           <ArrowLeft />
-          Voltar
+          {t("common.back")}
         </Button>
       </div>
     );
@@ -106,18 +108,20 @@ export function InspectorEditorPage({ mode }: { mode: "create" | "edit" }) {
   return (
     <form onSubmit={handleSubmit} className="animate-in space-y-8 pb-24">
       <div className="flex items-center gap-3">
-        <Button type="button" variant="outline" size="icon" aria-label="Voltar" onClick={() => navigate("/inspetores")}>
+        <Button type="button" variant="outline" size="icon" aria-label={t("common.back")} onClick={() => navigate("/inspetores")}>
           <ArrowLeft />
         </Button>
         <div>
-          <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">{mode === "edit" ? "Editar" : "Novo"}</p>
-          <h1 className="text-2xl font-semibold tracking-tight">{name.trim() || "Inspetor sem nome"}</h1>
+          <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
+            {mode === "edit" ? t("inspectors.editor.editLabel") : t("inspectors.editor.newLabel")}
+          </p>
+          <h1 className="text-2xl font-semibold tracking-tight">{name.trim() || t("inspectors.editor.unnamed")}</h1>
         </div>
       </div>
 
       <Card className="space-y-5 p-6">
         <div className="space-y-2">
-          <Label htmlFor="name">Nome</Label>
+          <Label htmlFor="name">{t("inspectors.name")}</Label>
           <Input
             id="name"
             value={name}
@@ -126,7 +130,7 @@ export function InspectorEditorPage({ mode }: { mode: "create" | "edit" }) {
               clear("name");
             }}
             aria-invalid={!!errors.name}
-            placeholder="Ex.: Maria Souza"
+            placeholder={t("inspectors.editor.namePlaceholder")}
             maxLength={200}
             autoFocus={mode === "create"}
           />
@@ -135,7 +139,7 @@ export function InspectorEditorPage({ mode }: { mode: "create" | "edit" }) {
 
         <div className="grid gap-5 sm:grid-cols-2">
           <div className="space-y-2">
-            <Label htmlFor="cpf">CPF</Label>
+            <Label htmlFor="cpf">{t("inspectors.cpf")}</Label>
             <Input
               id="cpf"
               value={cpf}
@@ -149,10 +153,10 @@ export function InspectorEditorPage({ mode }: { mode: "create" | "edit" }) {
               inputMode="numeric"
               maxLength={14}
             />
-            {errors.cpf ? <FieldError>{errors.cpf}</FieldError> : <p className="text-xs text-muted-foreground">Identifica o inspetor e evita cadastro duplicado.</p>}
+            {errors.cpf ? <FieldError>{errors.cpf}</FieldError> : <p className="text-xs text-muted-foreground">{t("inspectors.editor.cpfHint")}</p>}
           </div>
           <div className="space-y-2">
-            <Label htmlFor="email">E-mail</Label>
+            <Label htmlFor="email">{t("inspectors.email")}</Label>
             <Input
               id="email"
               type="email"
@@ -162,7 +166,7 @@ export function InspectorEditorPage({ mode }: { mode: "create" | "edit" }) {
                 clear("email");
               }}
               aria-invalid={!!errors.email}
-              placeholder="Opcional — maria.souza@empresa.com.br"
+              placeholder={t("inspectors.editor.emailPlaceholder")}
               maxLength={320}
             />
             <FieldError>{errors.email}</FieldError>
@@ -171,10 +175,10 @@ export function InspectorEditorPage({ mode }: { mode: "create" | "edit" }) {
 
         <div className="flex items-center justify-between rounded-lg bg-muted/50 px-4 py-3">
           <div>
-            <Label htmlFor="rt">Responsável Técnico</Label>
-            <p className="text-sm text-muted-foreground">Pode co-assinar/aprovar laudos que exigem um RT (tanques, veículos pesados).</p>
+            <Label htmlFor="rt">{t("inspectors.technicalLead")}</Label>
+            <p className="text-sm text-muted-foreground">{t("inspectors.editor.technicalLeadHint")}</p>
           </div>
-          <Switch id="rt" checked={isResponsavelTecnico} onCheckedChange={setIsResponsavelTecnico} aria-label="Responsável Técnico" />
+          <Switch id="rt" checked={isResponsavelTecnico} onCheckedChange={setIsResponsavelTecnico} aria-label={t("inspectors.technicalLead")} />
         </div>
       </Card>
 
@@ -188,15 +192,17 @@ export function InspectorEditorPage({ mode }: { mode: "create" | "edit" }) {
           onChanged={loaded.reload}
         />
       ) : (
-        <Card className="p-6 text-sm text-muted-foreground">Salve o cadastro para liberar o acesso ao app via QR Code.</Card>
+        <Card className="p-6 text-sm text-muted-foreground">{t("inspectors.editor.saveToUnlockQr")}</Card>
       )}
 
       <div className="fixed inset-x-0 bottom-0 z-20 border-t border-border/70 bg-background/85 backdrop-blur-md">
         <div className="mx-auto flex max-w-5xl items-center justify-between gap-4 px-5 py-3">
           <p className="text-sm text-destructive">{submitError}</p>
           <div className="flex shrink-0 gap-2">
-            <Button type="button" variant="ghost" onClick={() => navigate("/inspetores")}>Cancelar</Button>
-            <Button type="submit" disabled={saving}>{saving ? "Salvando…" : mode === "edit" ? "Salvar alterações" : "Cadastrar inspetor"}</Button>
+            <Button type="button" variant="ghost" onClick={() => navigate("/inspetores")}>{t("common.cancel")}</Button>
+            <Button type="submit" disabled={saving}>
+              {saving ? t("common.saving") : mode === "edit" ? t("common.saveChanges") : t("inspectors.editor.submitCreate")}
+            </Button>
           </div>
         </div>
       </div>
@@ -221,6 +227,7 @@ function AccessPanel({
   devicePairedAt: Date | null;
   onChanged: () => void;
 }) {
+  const { t } = useTranslation();
   const [ticket, setTicket] = useState<EnrollmentTicket | null>(null);
   const [working, setWorking] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -246,14 +253,14 @@ function AccessPanel({
       setTicket(await createEnrollment(inspectorId));
       onChanged();
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Falha ao gerar o QR.");
+      setError(e instanceof Error ? e.message : t("inspectors.editor.generateQrError"));
     } finally {
       setWorking(false);
     }
   }
 
   async function handleRevoke() {
-    if (!confirm("Revogar o acesso deste inspetor? O app dele deixará de sincronizar até parear um novo QR.")) return;
+    if (!confirm(t("inspectors.editor.revokeConfirm"))) return;
     setError(null);
     setWorking(true);
     try {
@@ -261,7 +268,7 @@ function AccessPanel({
       setTicket(null);
       onChanged();
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Falha ao revogar.");
+      setError(e instanceof Error ? e.message : t("inspectors.editor.revokeError"));
     } finally {
       setWorking(false);
     }
@@ -273,23 +280,24 @@ function AccessPanel({
     <Card className="space-y-5 p-6">
       <div className="flex items-start justify-between gap-4">
         <div>
-          <h2 className="text-lg font-semibold">Acesso do app</h2>
-          <p className="text-sm text-muted-foreground">O inspetor entra no app lendo um QR Code — sem senha. Parear ativa o acesso; revogar desativa.</p>
+          <h2 className="text-lg font-semibold">{t("inspectors.editor.accessTitle")}</h2>
+          <p className="text-sm text-muted-foreground">{t("inspectors.editor.accessSubtitle")}</p>
         </div>
         <AccessBadge status={status} />
       </div>
 
       {status === "active" && !awaitingScan && (
         <p className="text-sm text-muted-foreground">
-          Dispositivo pareado{deviceLastSeenAt ? ` · visto por último em ${fmtDateTime(deviceLastSeenAt)}` : ""}
-          {deviceExpiresAt ? ` · expira por inatividade em ${fmtDateTime(deviceExpiresAt)}` : ""}.
+          {t("inspectors.editor.devicePaired")}
+          {deviceLastSeenAt ? ` · ${t("inspectors.editor.lastSeen", { date: fmtDateTime(deviceLastSeenAt) })}` : ""}
+          {deviceExpiresAt ? ` · ${t("inspectors.editor.expiresAt", { date: fmtDateTime(deviceExpiresAt) })}` : ""}.
         </p>
       )}
 
       {paired && (
         <div className="flex items-center gap-3 rounded-lg border border-conforme/40 bg-conforme/10 p-4 text-sm text-conforme">
           <CheckCircle2 className="shrink-0" />
-          <span><strong>Pareado com sucesso!</strong> O dispositivo do inspetor já está ativo.</span>
+          <span><strong>{t("inspectors.editor.pairedSuccessTitle")}</strong> {t("inspectors.editor.pairedSuccessBody")}</span>
         </div>
       )}
 
@@ -299,20 +307,16 @@ function AccessPanel({
             <QRCodeSVG value={qrPayload(ticket)} size={196} />
           </div>
           <p className="text-center text-xs text-muted-foreground">
-            {status === "active" ? "Repareamento — o dispositivo atual continua ativo até a leitura do novo QR…" : "Aguardando leitura no app…"}
+            {status === "active" ? t("inspectors.editor.repairingNotice") : t("inspectors.editor.awaitingScan")}
           </p>
           <p className="text-center text-sm text-muted-foreground">
-            Abra o app no celular do inspetor e escaneie. Válido até <strong>{fmtDateTime(ticket.expiresAt)}</strong>.
+            {t("inspectors.editor.scanInstructions", { date: fmtDateTime(ticket.expiresAt) })}
             <br />
-            Aponta para <code className="text-xs">{ticket.url || API_URL}</code>.
+            {t("inspectors.editor.pointsTo", { url: ticket.url || API_URL })}
             {!ticket.url && (
               <>
                 <br />
-                <span className="text-atencao">
-                  PUBLIC_API_URL não está definido no servidor, então o QR usa o endereço local da web — um celular
-                  não conseguirá conectar. Defina PUBLIC_API_URL com um endereço acessível pelo celular (o IP da LAN
-                  em dev) e gere outro QR.
-                </span>
+                <span className="text-atencao">{t("inspectors.editor.missingApiUrlWarning")}</span>
               </>
             )}
           </p>
@@ -324,12 +328,12 @@ function AccessPanel({
       <div className="flex flex-wrap items-center gap-2">
         <Button type="button" variant="outline" disabled={working} onClick={handleGenerate}>
           {status === "active" || status === "pending" ? <RefreshCw /> : <QrCode />}
-          {status === "active" ? "Reparear (novo QR)" : ticket ? "Gerar outro QR" : "Gerar QR de acesso"}
+          {status === "active" ? t("inspectors.editor.rePairButton") : ticket ? t("inspectors.editor.generateAnotherButton") : t("inspectors.generateQr")}
         </Button>
         {canRevoke && (
           <Button type="button" variant="ghost" className="text-muted-foreground hover:text-destructive" disabled={working} onClick={handleRevoke}>
             <ShieldOff />
-            Revogar acesso
+            {t("inspectors.revokeAccess")}
           </Button>
         )}
       </div>

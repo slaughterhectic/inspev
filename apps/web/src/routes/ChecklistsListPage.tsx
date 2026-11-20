@@ -26,11 +26,11 @@ export function ChecklistsListPage() {
     setIsDeleting(true);
     try {
       await deleteChecklist(deletingItem.id);
-      toast(`Checklist "${deletingItem.name}" excluído.`, "success");
+      toast(t("checklists.deletedToast", { name: deletingItem.name }), "success");
       setDeletingItem(null);
       void reload();
     } catch (e) {
-      toast(e instanceof Error ? e.message : "Falha ao excluir.", "error");
+      toast(e instanceof Error ? e.message : t("common.deleteError"), "error");
     } finally {
       setIsDeleting(false);
     }
@@ -100,7 +100,7 @@ export function ChecklistsListPage() {
                     "size-3 shrink-0 rounded-full",
                     chk.isActive ? "bg-conforme shadow-xs" : "bg-muted-foreground/40",
                   )}
-                  title={chk.isActive ? "Ativo" : "Inativo"}
+                  title={chk.isActive ? t("checklists.active") : t("checklists.inactive")}
                 />
 
                 <Link to={`/checklists/${chk.id}`} className="min-w-0 flex-1 space-y-1">
@@ -108,7 +108,7 @@ export function ChecklistsListPage() {
                     <span className="truncate font-semibold text-base group-hover:text-primary transition-colors">
                       {chk.name}
                     </span>
-                    {!chk.isActive && <Badge variant="muted">Inativo</Badge>}
+                    {!chk.isActive && <Badge variant="muted">{t("checklists.inactive")}</Badge>}
                     <Badge variant="secondary" className="font-mono text-xs">
                       v{chk.version}
                     </Badge>
@@ -125,7 +125,7 @@ export function ChecklistsListPage() {
               <div className="flex shrink-0 items-center gap-3">
                 <Badge variant="outline" className="gap-1.5 font-medium text-xs">
                   <ListChecks className="size-3.5 text-primary" />
-                  {chk.questionCount} {chk.questionCount === 1 ? "pergunta" : "perguntas"}
+                  {t("checklists.questionCount", { count: chk.questionCount })}
                 </Badge>
 
                 {has("templates.edit") && (
@@ -159,7 +159,7 @@ export function ChecklistsListPage() {
       <ConfirmModal
         open={!!deletingItem}
         title={t("dialogs.deleteTitle")}
-        description={deletingItem ? `Deseja realmente excluir o checklist "${deletingItem.name}"?` : ""}
+        description={deletingItem ? t("checklists.deleteConfirmNamed", { name: deletingItem.name }) : ""}
         confirmLabel={t("common.delete")}
         cancelLabel={t("common.cancel")}
         variant="danger"

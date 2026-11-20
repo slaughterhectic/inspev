@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
+import { useTranslation } from "react-i18next";
 import {
   ArrowLeft,
   ArrowUp,
@@ -35,6 +36,7 @@ import { Select } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { Card } from "@/components/ui/card";
 import { FieldError } from "@/components/ui/field-error";
+import { Portal } from "@/components/ui/portal";
 import { cn } from "@/lib/utils";
 
 interface QuestionDraft {
@@ -123,22 +125,22 @@ function questionLikeToDraft(q: QuestionLike): QuestionDraft {
   };
 }
 
-function stagesFromTemplate(t: ChecklistTemplate): StageDraft[] {
-  const stages = [...t.stages].sort((a, b) => a.position - b.position);
+function stagesFromTemplate(tmpl: ChecklistTemplate, labels: { stage1: string; otherQuestions: string }): StageDraft[] {
+  const stages = [...tmpl.stages].sort((a, b) => a.position - b.position);
   const drafts: StageDraft[] = stages.map((s) => ({
     key: crypto.randomUUID(),
     name: s.name,
-    questions: t.questions.filter((q) => q.stageId === s.id).map(questionLikeToDraft),
+    questions: tmpl.questions.filter((q) => q.stageId === s.id).map(questionLikeToDraft),
   }));
-  const orphans = t.questions.filter((q) => !stages.some((s) => s.id === q.stageId));
+  const orphans = tmpl.questions.filter((q) => !stages.some((s) => s.id === q.stageId));
   if (orphans.length > 0) {
     drafts.push({
       key: crypto.randomUUID(),
-      name: drafts.length === 0 ? "Etapa 1" : "Outras perguntas",
+      name: drafts.length === 0 ? labels.stage1 : labels.otherQuestions,
       questions: orphans.map(questionLikeToDraft),
     });
   }
-  return drafts.length > 0 ? drafts : [emptyStage("Etapa 1")];
+  return drafts.length > 0 ? drafts : [emptyStage(labels.stage1)];
 }
 
 function parseLimit(s: string): number | null {
@@ -174,13 +176,23 @@ function draftToNewQuestion(q: QuestionDraft) {
   return { ...base, kind: "conformidade" as const };
 }
 
-const KIND_META: Record<QuestionKind, { icon: typeof Ruler; label: string }> = {
-  conformidade: { icon: ListChecks, label: "Aprovado/Reprovado" },
-  numerico: { icon: Ruler, label: "Numérico" },
-  texto_livre: { icon: Type, label: "Texto livre" },
+const KIND_ICON: Record<QuestionKind, typeof Ruler> = {
+  conformidade: ListChecks,
+  numerico: Ruler,
+  texto_livre: Type,
 };
 
+function useKindLabels(): Record<QuestionKind, string> {
+  const { t } = useTranslation();
+  return {
+    conformidade: t("checklists.approvedFailed"),
+    numerico: t("checklistEditor.numericOnly"),
+    texto_livre: t("checklists.freeText"),
+  };
+}
+
 export function ChecklistEditorPage({ mode }: { mode: "create" | "edit" }) {
+  const { t } = useTranslation();
   const navigate = useNavigate();
   const { id } = useParams<{ id: string }>();
 
@@ -194,21 +206,22 @@ export function ChecklistEditorPage({ mode }: { mode: "create" | "edit" }) {
   const [sourceForm, setSourceForm] = useState("");
   const [serviceType, setServiceType] = useState("");
   const [isActive, setIsActive] = useState(true);
-  const [stages, setStages] = useState<StageDraft[]>([emptyStage("Etapa 1")]);
+  const [stages, setStages] = useState<StageDraft[]>([emptyStage(t("checklistEditor.defaultStage1"))]);
   const [saving, setSaving] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [groupModalStage, setGroupModalStage] = useState<number | null>(null);
   const { errors, validate, reset } = useFieldErrors();
 
   useEffect(() => {
-    const t = loaded.data;
-    if (!t) return;
-    setName(t.name);
-    setDescription(t.description ?? "");
-    setSourceForm(t.sourceForm ?? "");
-    setServiceType(t.serviceType ?? "");
-    setIsActive(t.isActive);
-    setStages(stagesFromTemplate(t));
+    const tmpl = loaded.data;
+    if (!tmpl) return;
+    setName(tmpl.name);
+    setDescription(tmpl.description ?? "");
+    setSourceForm(tmpl.sourceForm ?? "");
+    setServiceType(tmpl.serviceType ?? "");
+    setIsActive(tmpl.isActive);
+    setStages(stagesFromTemplate(tmpl, { stage1: t("checklistEditor.defaultStage1"), otherQuestions: t("checklistEditor.otherQuestions") }));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [loaded.data]);
 
   const questionCount = stages.reduce((n, s) => n + s.questions.length, 0);
@@ -223,7 +236,7 @@ export function ChecklistEditorPage({ mode }: { mode: "create" | "edit" }) {
   }
 
   function addStage() {
-    mutate((s) => [...s, emptyStage(`Etapa ${s.length + 1}`)]);
+    mutate((s) => [...s, emptyStage(t("checklistEditor.defaultStageN", { n: s.length + 1 }))]);
   }
 
   function removeStage(si: number) {
@@ -298,7 +311,7 @@ export function ChecklistEditorPage({ mode }: { mode: "create" | "edit" }) {
       }
       navigate("/checklists");
     } catch (err) {
-      setSubmitError(err instanceof Error ? err.message : "Falha ao salvar.");
+      setSubmitError(err instanceof Error ? err.message : t("checklistEditor.saveError"));
     } finally {
       setSaving(false);
     }
@@ -310,10 +323,10 @@ export function ChecklistEditorPage({ mode }: { mode: "create" | "edit" }) {
   if (mode === "edit" && loaded.error) {
     return (
       <div className="space-y-4">
-        <p className="text-sm text-destructive">Não foi possível carregar: {loaded.error.message}</p>
+        <p className="text-sm text-destructive">{t("checklistEditor.loadError", { message: loaded.error.message })}</p>
         <Button variant="outline" onClick={() => navigate("/checklists")}>
           <ArrowLeft />
-          Voltar
+          {t("common.back")}
         </Button>
       </div>
     );
@@ -322,24 +335,24 @@ export function ChecklistEditorPage({ mode }: { mode: "create" | "edit" }) {
   return (
     <form onSubmit={handleSubmit} className="animate-in space-y-8 pb-24">
       <div className="flex items-center gap-3">
-        <Button type="button" variant="outline" size="icon" aria-label="Voltar" onClick={() => navigate("/checklists")}>
+        <Button type="button" variant="outline" size="icon" aria-label={t("common.back")} onClick={() => navigate("/checklists")}>
           <ArrowLeft />
         </Button>
         <div>
-          <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">{mode === "edit" ? "Editar" : "Novo"}</p>
-          <h1 className="text-2xl font-semibold tracking-tight">{name.trim() || "Checklist sem título"}</h1>
+          <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">{mode === "edit" ? t("inspectors.editor.editLabel") : t("inspectors.editor.newLabel")}</p>
+          <h1 className="text-2xl font-semibold tracking-tight">{name.trim() || t("checklistEditor.untitled")}</h1>
         </div>
       </div>
 
       <Card className="space-y-5 p-6">
         <div className="space-y-2">
-          <Label htmlFor="name">Nome</Label>
+          <Label htmlFor="name">{t("checklistEditor.nameLabel")}</Label>
           <Input
             id="name"
             value={name}
             onChange={(e) => setName(e.target.value)}
             aria-invalid={!!errors.name}
-            placeholder="Ex.: Inspeção Veicular Básica"
+            placeholder={t("checklistEditor.namePlaceholder")}
             maxLength={200}
             autoFocus={mode === "create"}
           />
@@ -347,58 +360,58 @@ export function ChecklistEditorPage({ mode }: { mode: "create" | "edit" }) {
         </div>
         <div className="grid gap-5 sm:grid-cols-2">
           <div className="space-y-2">
-            <Label htmlFor="serviceType">Tipo de serviço</Label>
+            <Label htmlFor="serviceType">{t("checklists.serviceType")}</Label>
             <Select id="serviceType" value={serviceType} onChange={(e) => setServiceType(e.target.value)}>
-              <option value="">Genérico (qualquer serviço)</option>
+              <option value="">{t("checklistEditor.genericServiceType")}</option>
               {Object.entries(SERVICE_TYPE_LABELS).map(([value, label]) => (
                 <option key={value} value={value}>{label}</option>
               ))}
             </Select>
           </div>
           <div className="space-y-2">
-            <Label htmlFor="sourceForm">Formulário de origem</Label>
+            <Label htmlFor="sourceForm">{t("checklistEditor.originFormLabel")}</Label>
             <Input
               id="sourceForm"
               value={sourceForm}
               onChange={(e) => setSourceForm(e.target.value)}
-              placeholder="Ex.: FORM-TEC-001 rev. 08"
+              placeholder={t("checklistEditor.originFormPlaceholder")}
               maxLength={120}
             />
           </div>
         </div>
         <p className="text-xs text-muted-foreground">
-          A OS sugere este checklist automaticamente quando o serviço for selecionado.
+          {t("checklistEditor.autoSuggestHint")}
         </p>
         <div className="space-y-2">
-          <Label htmlFor="description">Descrição</Label>
+          <Label htmlFor="description">{t("checklists.description")}</Label>
           <Textarea
             id="description"
             value={description}
             onChange={(e) => setDescription(e.target.value)}
-            placeholder="Opcional — para que serve este checklist."
+            placeholder={t("checklistEditor.descriptionPlaceholder")}
             maxLength={2000}
           />
         </div>
         <div className="flex items-center justify-between rounded-lg bg-muted/50 px-4 py-3">
           <div>
-            <Label htmlFor="active">Ativo</Label>
-            <p className="text-sm text-muted-foreground">Disponível para os operadores em campo.</p>
+            <Label htmlFor="active">{t("checklists.active")}</Label>
+            <p className="text-sm text-muted-foreground">{t("checklistEditor.activeHint")}</p>
           </div>
-          <Switch id="active" checked={isActive} onCheckedChange={setIsActive} aria-label="Ativo" />
+          <Switch id="active" checked={isActive} onCheckedChange={setIsActive} aria-label={t("checklists.active")} />
         </div>
       </Card>
 
       <div className="space-y-4">
         <div className="flex items-center justify-between">
           <div>
-            <h2 className="text-lg font-semibold">Etapas</h2>
+            <h2 className="text-lg font-semibold">{t("checklists.stages")}</h2>
             <p className="text-sm text-muted-foreground">
-              {stages.length} {stages.length === 1 ? "etapa" : "etapas"} · {questionCount} {questionCount === 1 ? "pergunta" : "perguntas"}. O operador preenche uma etapa por vez.
+              {t("checklistEditor.stageCount", { count: stages.length })} · {t("checklists.questionCount", { count: questionCount })}. {t("checklistEditor.operatorHint")}
             </p>
           </div>
           <Button type="button" variant="outline" size="sm" onClick={addStage}>
             <Layers />
-            Adicionar etapa
+            {t("checklists.addStage")}
           </Button>
         </div>
 
@@ -415,24 +428,24 @@ export function ChecklistEditorPage({ mode }: { mode: "create" | "edit" }) {
                   value={stage.name}
                   onChange={(e) => updateStageName(si, e.target.value)}
                   aria-invalid={!!errors[`stages.${si}.name`]}
-                  placeholder="Nome da etapa (ex.: Freios)"
+                  placeholder={t("checklistEditor.stageNamePlaceholder")}
                   maxLength={200}
                   className="font-medium"
                 />
                 <FieldError>{errors[`stages.${si}.name`]}</FieldError>
               </div>
               <div className="flex shrink-0 gap-0.5">
-                <Button type="button" variant="ghost" size="icon" aria-label="Mover etapa para cima" disabled={si === 0} onClick={() => moveStage(si, -1)}>
+                <Button type="button" variant="ghost" size="icon" aria-label={t("checklistEditor.moveStageUp")} disabled={si === 0} onClick={() => moveStage(si, -1)}>
                   <ArrowUp />
                 </Button>
-                <Button type="button" variant="ghost" size="icon" aria-label="Mover etapa para baixo" disabled={si === stages.length - 1} onClick={() => moveStage(si, 1)}>
+                <Button type="button" variant="ghost" size="icon" aria-label={t("checklistEditor.moveStageDown")} disabled={si === stages.length - 1} onClick={() => moveStage(si, 1)}>
                   <ArrowDown />
                 </Button>
                 <Button
                   type="button"
                   variant="ghost"
                   size="icon"
-                  aria-label="Remover etapa"
+                  aria-label={t("checklistEditor.removeStage")}
                   disabled={stages.length === 1}
                   className="text-muted-foreground hover:text-destructive"
                   onClick={() => removeStage(si)}
@@ -461,11 +474,11 @@ export function ChecklistEditorPage({ mode }: { mode: "create" | "edit" }) {
               <div className="flex flex-wrap gap-2">
                 <Button type="button" variant="ghost" size="sm" className="text-primary" onClick={() => addQuestion(si)}>
                   <Plus />
-                  Adicionar pergunta
+                  {t("checklists.addQuestion")}
                 </Button>
                 <Button type="button" variant="ghost" size="sm" className="text-primary" onClick={() => setGroupModalStage(si)}>
                   <Table2 />
-                  Gerar tabela (eixos/compartimentos)
+                  {t("checklistEditor.generateTable")}
                 </Button>
               </div>
             </div>
@@ -487,8 +500,8 @@ export function ChecklistEditorPage({ mode }: { mode: "create" | "edit" }) {
         <div className="mx-auto flex max-w-5xl items-center justify-between gap-4 px-5 py-3">
           <p className="text-sm text-destructive">{submitError}</p>
           <div className="flex shrink-0 gap-2">
-            <Button type="button" variant="ghost" onClick={() => navigate("/checklists")}>Cancelar</Button>
-            <Button type="submit" disabled={saving}>{saving ? "Salvando…" : mode === "edit" ? "Salvar alterações" : "Criar checklist"}</Button>
+            <Button type="button" variant="ghost" onClick={() => navigate("/checklists")}>{t("common.cancel")}</Button>
+            <Button type="submit" disabled={saving}>{saving ? t("common.saving") : mode === "edit" ? t("common.saveChanges") : t("checklistEditor.createChecklist")}</Button>
           </div>
         </div>
       </div>
@@ -496,16 +509,9 @@ export function ChecklistEditorPage({ mode }: { mode: "create" | "edit" }) {
   );
 }
 
-const QUICK_PHOTO_PRESETS = [
-  "Foto do item",
-  "Visão geral",
-  "Detalhe / Avaria",
-  "Chassi",
-  "Placa",
-  "Painel / Hodômetro",
-];
-
 function PhotoSlotsEditor({ slots, onChange }: { slots: string[]; onChange: (slots: string[]) => void }) {
+  const { t } = useTranslation();
+  const quickPhotoPresets = t("checklistEditor.photoPresets", { returnObjects: true }) as string[];
   const [draft, setDraft] = useState("");
   const isRequired = slots.length > 0;
 
@@ -520,7 +526,7 @@ function PhotoSlotsEditor({ slots, onChange }: { slots: string[]; onChange: (slo
     if (isRequired) {
       onChange([]);
     } else {
-      onChange(["Foto do item"]);
+      onChange([quickPhotoPresets[0]!]);
     }
   }
 
@@ -530,7 +536,7 @@ function PhotoSlotsEditor({ slots, onChange }: { slots: string[]; onChange: (slo
         <div className="flex items-center gap-2">
           <Camera className={cn("size-4", isRequired ? "text-amber-400" : "text-muted-foreground")} />
           <Label className="text-xs font-semibold cursor-pointer text-foreground" onClick={toggleRequirePhoto}>
-            Exigir foto nesta verificação
+            {t("checklistEditor.requirePhoto")}
           </Label>
         </div>
         <button
@@ -543,15 +549,15 @@ function PhotoSlotsEditor({ slots, onChange }: { slots: string[]; onChange: (slo
               : "bg-muted text-muted-foreground border-border hover:bg-accent hover:text-foreground",
           )}
         >
-          {isRequired ? "Foto obrigatória" : "Sem foto (opcional)"}
+          {isRequired ? t("checklistEditor.photoRequiredBadge") : t("checklistEditor.photoOptionalBadge")}
         </button>
       </div>
 
       {/* Preset quick buttons */}
       <div className="space-y-1.5">
-        <p className="text-[11px] text-muted-foreground font-medium">Sugestões rápidas de fotos:</p>
+        <p className="text-[11px] text-muted-foreground font-medium">{t("checklistEditor.quickPhotoSuggestions")}</p>
         <div className="flex flex-wrap gap-1.5">
-          {QUICK_PHOTO_PRESETS.map((p) => {
+          {quickPhotoPresets.map((p) => {
             const has = slots.includes(p);
             return (
               <button
@@ -585,7 +591,7 @@ function PhotoSlotsEditor({ slots, onChange }: { slots: string[]; onChange: (slo
               <button
                 type="button"
                 onClick={() => onChange(slots.filter((x) => x !== s))}
-                aria-label={`Remover ${s}`}
+                aria-label={t("checklistEditor.removePhotoSlot", { slot: s })}
                 className="hover:text-white transition-colors"
               >
                 <X className="size-3" />
@@ -606,12 +612,12 @@ function PhotoSlotsEditor({ slots, onChange }: { slots: string[]; onChange: (slo
               add();
             }
           }}
-          placeholder="Outro ângulo ou foto personalizada (ex.: Detalhe do pneu)…"
+          placeholder={t("checklistEditor.customPhotoPlaceholder")}
           maxLength={80}
           className="h-8 text-xs bg-card"
         />
         <Button type="button" variant="outline" size="sm" onClick={() => add()} className="h-8 text-xs font-semibold shrink-0">
-          Adicionar
+          {t("checklistEditor.addPhotoButton")}
         </Button>
       </div>
     </div>
@@ -641,6 +647,8 @@ function QuestionEditor({
   onRemove: () => void;
   onMove: (delta: number) => void;
 }) {
+  const { t } = useTranslation();
+  const kindLabels = useKindLabels();
   const [tableOpen, setTableOpen] = useState(Boolean(q.groupKey));
   const prefix = `stages.${si}.questions.${qi}`;
 
@@ -655,15 +663,15 @@ function QuestionEditor({
             value={q.text}
             onChange={(e) => onChange({ text: e.target.value })}
             aria-invalid={!!errors[`${prefix}.text`]}
-            placeholder={q.kind === "numerico" ? "Ex.: Profundidade do sulco — 1º eixo esquerdo" : "Ex.: Pneus em bom estado?"}
+            placeholder={q.kind === "numerico" ? t("checklistEditor.questionTextPlaceholderNumeric") : t("checklistEditor.questionTextPlaceholderOther")}
             maxLength={500}
           />
           <FieldError>{errors[`${prefix}.text`]}</FieldError>
         </div>
 
         <div className="inline-flex rounded-lg border border-border p-0.5">
-          {(Object.keys(KIND_META) as QuestionKind[]).map((k) => {
-            const { icon: Icon, label } = KIND_META[k];
+          {(Object.keys(KIND_ICON) as QuestionKind[]).map((k) => {
+            const Icon = KIND_ICON[k];
             return (
               <button
                 key={k}
@@ -675,7 +683,7 @@ function QuestionEditor({
                 )}
               >
                 <Icon className="size-3.5" />
-                {label}
+                {kindLabels[k]}
               </button>
             );
           })}
@@ -684,31 +692,31 @@ function QuestionEditor({
         {q.kind === "numerico" && (
           <div className="grid grid-cols-2 gap-2 rounded-lg bg-muted/40 p-3 sm:grid-cols-6">
             <div className="space-y-1">
-              <Label className="text-xs">Unidade</Label>
+              <Label className="text-xs">{t("checklists.unit")}</Label>
               <Input value={q.unit} onChange={(e) => onChange({ unit: e.target.value })} placeholder="mm" maxLength={20} />
             </div>
             <div className="space-y-1">
-              <Label className="text-xs">Casas dec.</Label>
+              <Label className="text-xs">{t("checklistEditor.decimalsLabel")}</Label>
               <Input type="number" min={0} max={6} value={q.decimals} onChange={(e) => onChange({ decimals: e.target.value })} />
             </div>
             <div className="space-y-1">
-              <Label className="text-xs">Mínimo</Label>
+              <Label className="text-xs">{t("checklists.min")}</Label>
               <Input value={q.min} onChange={(e) => onChange({ min: e.target.value })} aria-invalid={!!errors[`${prefix}.min`]} placeholder="—" inputMode="decimal" />
             </div>
             <div className="space-y-1">
-              <Label className="text-xs">Máximo</Label>
+              <Label className="text-xs">{t("checklists.max")}</Label>
               <Input value={q.max} onChange={(e) => onChange({ max: e.target.value })} placeholder="—" inputMode="decimal" />
             </div>
             <div className="space-y-1">
-              <Label className="text-xs">Código (laudo)</Label>
+              <Label className="text-xs">{t("checklistEditor.codeLabel")}</Label>
               <Input value={q.code} onChange={(e) => onChange({ code: e.target.value })} placeholder="sulco.eixo1.esq" maxLength={80} />
             </div>
             <div className="space-y-1">
-              <Label className="text-xs">Instrumento</Label>
+              <Label className="text-xs">{t("checklistEditor.instrumentLabel")}</Label>
               <Input value={q.instrumentCode} onChange={(e) => onChange({ instrumentCode: e.target.value })} placeholder="PI039" maxLength={40} />
             </div>
             <p className="col-span-2 text-xs text-muted-foreground sm:col-span-6">
-              Fora de [mín, máx] o item é Reprovado. Deixe em branco para não limitar. O código liga a medição ao campo do laudo.
+              {t("checklistEditor.limitsHint")}
             </p>
             <FieldError>{errors[`${prefix}.min`]}</FieldError>
           </div>
@@ -722,37 +730,37 @@ function QuestionEditor({
           className="inline-flex items-center gap-1 text-xs font-medium text-muted-foreground hover:text-foreground"
         >
           {tableOpen ? <ChevronDown className="size-3.5" /> : <ChevronRight className="size-3.5" />}
-          Parte de uma tabela (eixo/compartimento)
+          {t("checklistEditor.partOfTable")}
         </button>
         {tableOpen && (
           <div className="grid grid-cols-3 gap-2 rounded-lg bg-muted/30 p-3">
             <div className="space-y-1">
-              <Label className="text-xs">Grupo (groupKey)</Label>
+              <Label className="text-xs">{t("checklistEditor.groupKeyLabel")}</Label>
               <Input value={q.groupKey} onChange={(e) => onChange({ groupKey: e.target.value })} placeholder="pneu.sulco" maxLength={80} />
             </div>
             <div className="space-y-1">
-              <Label className="text-xs">Linha</Label>
+              <Label className="text-xs">{t("checklistEditor.rowLabel")}</Label>
               <Input value={q.rowLabel} onChange={(e) => onChange({ rowLabel: e.target.value })} placeholder="Eixo 1" maxLength={60} />
             </div>
             <div className="space-y-1">
-              <Label className="text-xs">Coluna</Label>
+              <Label className="text-xs">{t("checklistEditor.columnLabel")}</Label>
               <Input value={q.columnLabel} onChange={(e) => onChange({ columnLabel: e.target.value })} placeholder="Esquerdo" maxLength={60} />
             </div>
           </div>
         )}
       </div>
       <div className="flex shrink-0 flex-col gap-0.5">
-        <Button type="button" variant="ghost" size="icon" aria-label="Mover para cima" disabled={isFirst} onClick={() => onMove(-1)}>
+        <Button type="button" variant="ghost" size="icon" aria-label={t("checklistEditor.moveQuestionUp")} disabled={isFirst} onClick={() => onMove(-1)}>
           <ArrowUp />
         </Button>
-        <Button type="button" variant="ghost" size="icon" aria-label="Mover para baixo" disabled={isLast} onClick={() => onMove(1)}>
+        <Button type="button" variant="ghost" size="icon" aria-label={t("checklistEditor.moveQuestionDown")} disabled={isLast} onClick={() => onMove(1)}>
           <ArrowDown />
         </Button>
         <Button
           type="button"
           variant="ghost"
           size="icon"
-          aria-label="Remover pergunta"
+          aria-label={t("checklistEditor.removeQuestion")}
           disabled={!canRemove}
           className="text-muted-foreground hover:text-destructive"
           onClick={onRemove}
@@ -784,6 +792,8 @@ function GroupGeneratorModal({
   const [max, setMax] = useState("");
   const [codeTemplate, setCodeTemplate] = useState("pneu.sulco.{row}.{col}");
   const [error, setError] = useState<string | null>(null);
+  const { t } = useTranslation();
+  const kindLabels = useKindLabels();
 
   function splitList(s: string): string[] {
     return s.split(",").map((x) => x.trim()).filter(Boolean);
@@ -793,7 +803,7 @@ function GroupGeneratorModal({
     const rows = splitList(rowLabels);
     const cols = splitList(columnLabels);
     if (!groupKey.trim() || rows.length === 0 || cols.length === 0 || !textTemplate.trim()) {
-      setError("Preencha o grupo, ao menos uma linha, uma coluna e o texto do item.");
+      setError(t("checklistEditor.groupModal.missingFields"));
       return;
     }
     const input: GroupGeneratorInput = {
@@ -817,31 +827,32 @@ function GroupGeneratorModal({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" role="dialog" aria-modal="true" onClick={onClose}>
-      <Card className="max-h-[90vh] w-full max-w-lg space-y-4 overflow-y-auto p-6" onClick={(e) => e.stopPropagation()}>
+    <Portal>
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4 animate-in fade-in duration-150" role="dialog" aria-modal="true" onClick={onClose}>
+      <Card className="max-h-[90vh] w-full max-w-lg space-y-4 overflow-y-auto border-border/80 bg-card p-6 shadow-2xl" onClick={(e) => e.stopPropagation()}>
         <div>
-          <h2 className="text-lg font-semibold">Gerar tabela (eixos/compartimentos)</h2>
-          <p className="text-sm text-muted-foreground">Cria uma pergunta por linha × coluna, já agrupada como tabela no preenchimento, no laudo e no PDF.</p>
+          <h2 className="text-lg font-semibold">{t("checklistEditor.groupModal.title")}</h2>
+          <p className="text-sm text-muted-foreground">{t("checklistEditor.groupModal.subtitle")}</p>
         </div>
 
         <div className="space-y-2">
-          <Label>Grupo (groupKey)</Label>
+          <Label>{t("checklistEditor.groupKeyLabel")}</Label>
           <Input value={groupKey} onChange={(e) => setGroupKey(e.target.value)} placeholder="pneu.sulco" maxLength={80} />
         </div>
         <div className="grid grid-cols-2 gap-3">
           <div className="space-y-2">
-            <Label>Linhas (separadas por vírgula)</Label>
+            <Label>{t("checklistEditor.groupModal.rowsLabel")}</Label>
             <Input value={rowLabels} onChange={(e) => setRowLabels(e.target.value)} placeholder="Eixo 1, Eixo 2" />
           </div>
           <div className="space-y-2">
-            <Label>Colunas (separadas por vírgula)</Label>
+            <Label>{t("checklistEditor.groupModal.colsLabel")}</Label>
             <Input value={columnLabels} onChange={(e) => setColumnLabels(e.target.value)} placeholder="Esquerdo, Direito" />
           </div>
         </div>
         <div className="space-y-2">
-          <Label>Texto do item</Label>
+          <Label>{t("checklistEditor.groupModal.itemTextLabel")}</Label>
           <Input value={textTemplate} onChange={(e) => setTextTemplate(e.target.value)} placeholder="Sulco — {row} {col}" />
-          <p className="text-xs text-muted-foreground">Use {"{row}"} e {"{col}"} — serão substituídos por cada célula.</p>
+          <p className="text-xs text-muted-foreground">{t("checklistEditor.groupModal.itemTextHint", { row: "{row}", col: "{col}" })}</p>
         </div>
 
         <div className="inline-flex rounded-lg border border-border p-0.5">
@@ -855,7 +866,7 @@ function GroupGeneratorModal({
                 kind === k ? "bg-primary/12 text-primary" : "text-muted-foreground hover:bg-accent",
               )}
             >
-              {KIND_META[k].label}
+              {kindLabels[k]}
             </button>
           ))}
         </div>
@@ -863,23 +874,23 @@ function GroupGeneratorModal({
         {kind === "numerico" && (
           <div className="grid grid-cols-2 gap-2 rounded-lg bg-muted/40 p-3 sm:grid-cols-5">
             <div className="space-y-1">
-              <Label className="text-xs">Unidade</Label>
+              <Label className="text-xs">{t("checklists.unit")}</Label>
               <Input value={unit} onChange={(e) => setUnit(e.target.value)} />
             </div>
             <div className="space-y-1">
-              <Label className="text-xs">Casas dec.</Label>
+              <Label className="text-xs">{t("checklistEditor.decimalsLabel")}</Label>
               <Input type="number" value={decimals} onChange={(e) => setDecimals(e.target.value)} />
             </div>
             <div className="space-y-1">
-              <Label className="text-xs">Mínimo</Label>
+              <Label className="text-xs">{t("checklists.min")}</Label>
               <Input value={min} onChange={(e) => setMin(e.target.value)} />
             </div>
             <div className="space-y-1">
-              <Label className="text-xs">Máximo</Label>
+              <Label className="text-xs">{t("checklists.max")}</Label>
               <Input value={max} onChange={(e) => setMax(e.target.value)} />
             </div>
             <div className="col-span-2 space-y-1 sm:col-span-1">
-              <Label className="text-xs">Código (modelo)</Label>
+              <Label className="text-xs">{t("checklistEditor.groupModal.unitModelLabel")}</Label>
               <Input value={codeTemplate} onChange={(e) => setCodeTemplate(e.target.value)} placeholder="pneu.sulco.{row}.{col}" />
             </div>
           </div>
@@ -888,10 +899,11 @@ function GroupGeneratorModal({
         {error && <p className="text-sm text-destructive">{error}</p>}
 
         <div className="flex justify-end gap-2">
-          <Button type="button" variant="ghost" onClick={onClose}>Cancelar</Button>
-          <Button type="button" onClick={handleGenerate}>Gerar perguntas</Button>
+          <Button type="button" variant="ghost" onClick={onClose}>{t("common.cancel")}</Button>
+          <Button type="button" onClick={handleGenerate}>{t("checklistEditor.groupModal.generate")}</Button>
         </div>
       </Card>
     </div>
+    </Portal>
   );
 }

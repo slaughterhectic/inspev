@@ -1,13 +1,15 @@
 import { useRouteError, isRouteErrorResponse, useNavigate } from "react-router-dom";
+import { useTranslation } from "react-i18next";
 import { AlertTriangle, RefreshCw, Home } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 
 export function RouteErrorBoundary() {
+  const { t } = useTranslation();
   const error = useRouteError();
   const navigate = useNavigate();
 
-  let message = "Ocorreu um erro inesperado na aplicação.";
+  let message = t("errorBoundary.genericMessage");
   let detail: string | undefined;
 
   if (isRouteErrorResponse(error)) {
@@ -25,7 +27,7 @@ export function RouteErrorBoundary() {
           <AlertTriangle className="size-7" />
         </div>
         <div className="space-y-1">
-          <h2 className="text-xl font-semibold tracking-tight">Ops! Algo deu errado</h2>
+          <h2 className="text-xl font-semibold tracking-tight">{t("errorBoundary.title")}</h2>
           <p className="text-sm text-muted-foreground">{message}</p>
         </div>
 
@@ -38,11 +40,11 @@ export function RouteErrorBoundary() {
         <div className="flex justify-center gap-3 pt-2">
           <Button variant="outline" onClick={() => window.location.reload()}>
             <RefreshCw className="size-4" />
-            Recarregar página
+            {t("errorBoundary.reload")}
           </Button>
           <Button onClick={() => navigate("/")}>
             <Home className="size-4" />
-            Ir para o início
+            {t("errorBoundary.goHome")}
           </Button>
         </div>
       </Card>

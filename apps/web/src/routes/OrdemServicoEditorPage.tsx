@@ -1,20 +1,20 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
+import { useTranslation } from "react-i18next";
 import { ArrowLeft, Building2, Download, FileText, type LucideIcon, StickyNote, Truck, UserCheck, Wrench } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
 import {
-  INSPECTION_KIND_LABELS,
+  InspectionKind,
   isValidPlate,
   NewOrdemServico,
-  OS_STATUS_LABELS,
-  SERVICE_TYPE_LABELS,
+  ServiceType,
   UpdateOrdemServico,
 } from "@inspev/schema";
 import {
   ApiError,
   createOrdem,
+  fetchLaudoPdfBlobUrl,
   getOrdem,
-  laudoPdfUrl,
   listChecklists,
   listInspectors,
   updateOrdem,
@@ -22,7 +22,8 @@ import {
 import { useAsync } from "@/hooks/useAsync";
 import { useFieldErrors } from "@/lib/form";
 import { useSession } from "@/lib/session";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { PdfLinkButton } from "@/components/PdfLinkButton";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card } from "@/components/ui/card";
@@ -53,6 +54,7 @@ function SectionHeader({ icon: Icon, title, subtitle }: { icon: LucideIcon; titl
 }
 
 export function OrdemServicoEditorPage({ mode }: { mode: "create" | "edit" }) {
+  const { t } = useTranslation();
   const navigate = useNavigate();
   const { id } = useParams<{ id: string }>();
   const { has } = useSession();
@@ -133,7 +135,7 @@ export function OrdemServicoEditorPage({ mode }: { mode: "create" | "edit" }) {
       }
       navigate("/ordens-servico");
     } catch (err) {
-      setSubmitError(err instanceof ApiError ? err.message : "Falha ao salvar.");
+      setSubmitError(err instanceof ApiError ? err.message : t("workOrders.saveError"));
     } finally {
       setSaving(false);
     }
@@ -150,10 +152,10 @@ export function OrdemServicoEditorPage({ mode }: { mode: "create" | "edit" }) {
   if (mode === "edit" && loaded.error && !loaded.data) {
     return (
       <div className="space-y-4">
-        <p className="text-sm text-destructive">Não foi possível carregar: {loaded.error.message}</p>
+        <p className="text-sm text-destructive">{t("workOrders.loadError", { message: loaded.error.message })}</p>
         <Button variant="outline" onClick={() => navigate("/ordens-servico")}>
           <ArrowLeft />
-          Voltar
+          {t("common.back")}
         </Button>
       </div>
     );
@@ -189,15 +191,15 @@ export function OrdemServicoEditorPage({ mode }: { mode: "create" | "edit" }) {
   return (
     <form onSubmit={handleSubmit} className="animate-in space-y-8 pb-24">
       <div className="flex items-center gap-3">
-        <Button type="button" variant="outline" size="icon" aria-label="Voltar" onClick={() => navigate("/ordens-servico")}>
+        <Button type="button" variant="outline" size="icon" aria-label={t("common.back")} onClick={() => navigate("/ordens-servico")}>
           <ArrowLeft />
         </Button>
         <div className="min-w-0 flex-1">
           <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
-            <span>{mode === "edit" ? (loaded.data ? fmtOsNumero(loaded.data.numero) : "") : "Nova ordem de serviço"}</span>
+            <span>{mode === "edit" ? (loaded.data ? fmtOsNumero(loaded.data.numero) : "") : t("workOrders.newOs")}</span>
           </p>
           <h1 className="truncate text-2xl font-semibold tracking-tight">
-            <span>{clienteNome.trim() || "Cliente não informado"}</span>
+            <span>{clienteNome.trim() || t("workOrders.clientNotProvided")}</span>
           </h1>
         </div>
         {mode === "edit" && loaded.data && (
@@ -212,24 +214,19 @@ export function OrdemServicoEditorPage({ mode }: { mode: "create" | "edit" }) {
                   onClick={() => navigate(`/ordens-servico/${id}/laudo`)}
                 >
                   <FileText className="size-4" />
-                  Ver laudo
+                  {t("workOrders.viewReport")}
                 </Button>
-                <a href={laudoPdfUrl(id!)} target="_blank" rel="noreferrer">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    className="font-semibold gap-1.5"
-                    title="Baixar laudo em PDF"
-                  >
-                    <Download className="size-4" />
-                    Baixar PDF
-                  </Button>
-                </a>
+                <PdfLinkButton
+                  fetchUrl={() => fetchLaudoPdfBlobUrl(id!)}
+                  className={buttonVariants({ variant: "outline", size: "sm" }) + " font-semibold gap-1.5"}
+                >
+                  <Download className="size-4" />
+                  {t("workOrders.downloadPdf")}
+                </PdfLinkButton>
               </>
             )}
             <Badge variant={OS_STATUS_VARIANT[loaded.data.status]} className="shrink-0 font-semibold">
-              {OS_STATUS_LABELS[loaded.data.status]}
+              {t(`status.${loaded.data.status}`)}
             </Badge>
           </div>
         )}
@@ -241,9 +238,9 @@ export function OrdemServicoEditorPage({ mode }: { mode: "create" | "edit" }) {
             <Wrench className="size-[18px]" />
           </div>
           <div className="space-y-0.5">
-            <Label htmlFor="tipoServico" className="text-base font-semibold leading-tight">Tipo de serviço</Label>
+            <Label htmlFor="tipoServico" className="text-base font-semibold leading-tight">{t("workOrders.serviceTypeTitle")}</Label>
             <p className="text-sm text-muted-foreground">
-              Define a norma e o laudo emitidos, e filtra os checklists disponíveis.
+              {t("workOrders.serviceTypeHint")}
             </p>
           </div>
         </div>
@@ -255,8 +252,8 @@ export function OrdemServicoEditorPage({ mode }: { mode: "create" | "edit" }) {
             aria-invalid={!!errors.tipoServico}
             className="h-12 text-base font-medium"
           >
-            {Object.entries(SERVICE_TYPE_LABELS).map(([value, label]) => (
-              <option key={value} value={value}>{label}</option>
+            {ServiceType.options.map((value) => (
+              <option key={value} value={value}>{t(`serviceType.${value}`)}</option>
             ))}
           </Select>
         </div>
@@ -264,11 +261,11 @@ export function OrdemServicoEditorPage({ mode }: { mode: "create" | "edit" }) {
 
         <div className="border-t border-border/60 pt-5">
           <div className="space-y-2 sm:max-w-xs">
-            <Label htmlFor="modalidade">Modalidade</Label>
+            <Label htmlFor="modalidade">{t("workOrders.modality")}</Label>
             <Select id="modalidade" value={modalidade} onChange={(e) => setModalidade(e.target.value)}>
-              <option value="">Não informada</option>
-              {Object.entries(INSPECTION_KIND_LABELS).map(([value, label]) => (
-                <option key={value} value={value}>{label}</option>
+              <option value="">{t("workOrders.modalityNone")}</option>
+              {InspectionKind.options.map((value) => (
+                <option key={value} value={value}>{t(`inspectionKind.${value}`)}</option>
               ))}
             </Select>
           </div>
@@ -276,9 +273,9 @@ export function OrdemServicoEditorPage({ mode }: { mode: "create" | "edit" }) {
       </Card>
 
       <Card className="space-y-5 p-6">
-        <SectionHeader icon={Building2} title="Cliente" subtitle="Quem solicitou a inspeção." />
+        <SectionHeader icon={Building2} title={t("workOrders.client")} subtitle={t("workOrders.clientSubtitle")} />
         <div className="space-y-2">
-          <Label htmlFor="clienteNome">Nome / Razão social</Label>
+          <Label htmlFor="clienteNome">{t("workOrders.clientNameLabel")}</Label>
           <Input
             id="clienteNome"
             value={clienteNome}
@@ -295,7 +292,7 @@ export function OrdemServicoEditorPage({ mode }: { mode: "create" | "edit" }) {
         </div>
         <div className="grid gap-5 sm:grid-cols-2">
           <div className="space-y-2">
-            <Label htmlFor="clienteDocumento">CNPJ / CPF</Label>
+            <Label htmlFor="clienteDocumento">{t("workOrders.clientDocLabel")}</Label>
             <Input
               id="clienteDocumento"
               value={clienteDocumento}
@@ -304,24 +301,24 @@ export function OrdemServicoEditorPage({ mode }: { mode: "create" | "edit" }) {
                 clear("clienteDocumento");
               }}
               aria-invalid={!!errors.clienteDocumento}
-              placeholder="Opcional — CPF ou CNPJ"
+              placeholder={t("workOrders.clientDocPlaceholder")}
               inputMode="numeric"
               maxLength={18}
             />
             <FieldError>{errors.clienteDocumento}</FieldError>
             {docPending && !errors.clienteDocumento && (
               <p className="text-xs text-atencao">
-                Sem CPF/CNPJ, a OS será salva como <strong className="font-semibold">rascunho</strong> (documentação pendente).
+                {t("workOrders.draftWarning")}
               </p>
             )}
           </div>
           <div className="space-y-2">
-            <Label htmlFor="clienteContato">Contato</Label>
+            <Label htmlFor="clienteContato">{t("workOrders.contact")}</Label>
             <Input
               id="clienteContato"
               value={clienteContato}
               onChange={(e) => setClienteContato(e.target.value)}
-              placeholder="Opcional — telefone ou e-mail"
+              placeholder={t("workOrders.contactPlaceholder")}
               maxLength={200}
             />
           </div>
@@ -331,12 +328,12 @@ export function OrdemServicoEditorPage({ mode }: { mode: "create" | "edit" }) {
       <Card className="space-y-5 p-6">
         <SectionHeader
           icon={Truck}
-          title="Veículo"
-          subtitle="Informe a placa ou, para veículo sem placa (novo/importado), o chassi."
+          title={t("workOrders.vehicle")}
+          subtitle={t("workOrders.vehicleSubtitle")}
         />
         <div className="grid gap-5 sm:grid-cols-2">
           <div className="space-y-2">
-            <Label htmlFor="veiculoPlaca">Placa</Label>
+            <Label htmlFor="veiculoPlaca">{t("workOrders.plate")}</Label>
             <Input
               id="veiculoPlaca"
               value={veiculoPlaca}
@@ -352,15 +349,15 @@ export function OrdemServicoEditorPage({ mode }: { mode: "create" | "edit" }) {
             {errors.veiculoPlaca ? (
               <FieldError>{errors.veiculoPlaca}</FieldError>
             ) : veiculoPlaca && isValidPlate(veiculoPlaca) ? (
-              <p className="text-xs text-conforme">✓ Placa válida.</p>
+              <p className="text-xs text-conforme">{t("workOrders.plateValid")}</p>
             ) : veiculoPlaca ? (
-              <p className="text-xs text-muted-foreground">Formato ABC1234 (antiga) ou ABC1D23 (Mercosul).</p>
+              <p className="text-xs text-muted-foreground">{t("workOrders.plateFormatHint")}</p>
             ) : (
-              <p className="text-xs text-muted-foreground">Deixe em branco para identificar por chassi.</p>
+              <p className="text-xs text-muted-foreground">{t("workOrders.plateEmptyHint")}</p>
             )}
           </div>
           <div className="space-y-2">
-            <Label htmlFor="veiculoChassi">Chassi</Label>
+            <Label htmlFor="veiculoChassi">{t("workOrders.chassis")}</Label>
             <Input
               id="veiculoChassi"
               value={veiculoChassi}
@@ -372,16 +369,16 @@ export function OrdemServicoEditorPage({ mode }: { mode: "create" | "edit" }) {
               maxLength={17}
               className="font-mono uppercase"
             />
-            <p className="text-xs text-muted-foreground">Para veículo sem placa — 11 a 17 caracteres.</p>
+            <p className="text-xs text-muted-foreground">{t("workOrders.chassisHint")}</p>
           </div>
         </div>
         <div className="space-y-2">
-          <Label htmlFor="veiculoDescricao">Descrição</Label>
+          <Label htmlFor="veiculoDescricao">{t("workOrders.vehicleDescriptionLabel")}</Label>
           <Input
             id="veiculoDescricao"
             value={veiculoDescricao}
             onChange={(e) => setVeiculoDescricao(e.target.value)}
-            placeholder="Opcional — marca / modelo / tipo"
+            placeholder={t("workOrders.vehicleDescriptionPlaceholder")}
             maxLength={200}
           />
         </div>
@@ -390,50 +387,50 @@ export function OrdemServicoEditorPage({ mode }: { mode: "create" | "edit" }) {
       <Card className="space-y-5 p-6">
         <SectionHeader
           icon={UserCheck}
-          title="Atribuição"
-          subtitle="Opcional aqui — você também pode atribuir depois, pela lista de OS, ou deixar o inspetor assumir via QR."
+          title={t("workOrders.assignment")}
+          subtitle={t("workOrders.assignmentSubtitle")}
         />
         <div className="grid gap-5 sm:grid-cols-2">
           <div className="space-y-2">
-            <Label htmlFor="inspetorId">Inspetor responsável</Label>
+            <Label htmlFor="inspetorId">{t("workOrders.responsibleInspector")}</Label>
             <Select id="inspetorId" value={inspetorId} onChange={(e) => setInspetorId(e.target.value)}>
-              <option value="">Não atribuído</option>
+              <option value="">{t("workOrders.unassigned")}</option>
               {inspectors.map((ins) => (
                 <option key={ins.id} value={ins.id}>{ins.name}</option>
               ))}
             </Select>
           </div>
           <div className="space-y-2">
-            <Label htmlFor="checklistTemplateId">Checklist da inspeção</Label>
+            <Label htmlFor="checklistTemplateId">{t("workOrders.checklistOfInspection")}</Label>
             <Select id="checklistTemplateId" value={checklistTemplateId} onChange={(e) => setChecklistTemplateId(e.target.value)}>
-              <option value="">Nenhum</option>
+              <option value="">{t("workOrders.noneOption")}</option>
               {checklistOptions.map((c) => (
                 <option key={c.id} value={c.id}>
-                  {`${c.name}${c.serviceType == null ? " (genérico)" : ""}`}
+                  {`${c.name}${c.serviceType == null ? t("workOrders.genericSuffix") : ""}`}
                 </option>
               ))}
             </Select>
             <p className="text-xs text-muted-foreground">
               {visibleChecklists.length === 0
-                ? "Nenhum checklist cadastrado para este tipo de serviço."
-                : `Filtrado por ${SERVICE_TYPE_LABELS[tipoServico as keyof typeof SERVICE_TYPE_LABELS] ?? "serviço"}.`}
+                ? t("workOrders.noChecklistForService")
+                : t("workOrders.filteredByServiceType", { service: t(`serviceType.${tipoServico}`) })}
             </p>
           </div>
         </div>
         <div className="space-y-2 sm:max-w-xs">
-          <Label htmlFor="agendadaPara">Agendada para</Label>
+          <Label htmlFor="agendadaPara">{t("workOrders.scheduledFor")}</Label>
           <Input id="agendadaPara" type="datetime-local" value={agendadaPara} onChange={(e) => setAgendadaPara(e.target.value)} />
         </div>
       </Card>
 
       <Card className="space-y-4 p-6">
-        <SectionHeader icon={StickyNote} title="Observações" />
+        <SectionHeader icon={StickyNote} title={t("workOrders.notes")} />
         <Textarea
           id="observacoes"
-          aria-label="Observações"
+          aria-label={t("workOrders.notes")}
           value={observacoes}
           onChange={(e) => setObservacoes(e.target.value)}
-          placeholder="Opcional — anotações sobre a OS"
+          placeholder={t("workOrders.notesPlaceholder")}
           maxLength={2000}
           rows={4}
         />
@@ -441,8 +438,8 @@ export function OrdemServicoEditorPage({ mode }: { mode: "create" | "edit" }) {
 
       {mode === "edit" && id && (
         <Card className="space-y-3 p-6 text-center">
-          <h2 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">QR da ordem de serviço</h2>
-          <p className="text-sm text-muted-foreground">O inspetor escaneia este código para assumir a OS diretamente, sem precisar que alguém a atribua manualmente.</p>
+          <h2 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">{t("workOrders.qrCode")}</h2>
+          <p className="text-sm text-muted-foreground">{t("workOrders.qrSubtitle")}</p>
           <div className="flex justify-center rounded-lg bg-white p-4">
             <QRCodeSVG value={JSON.stringify({ v: 1, ordemServicoId: id })} size={180} />
           </div>
@@ -453,12 +450,12 @@ export function OrdemServicoEditorPage({ mode }: { mode: "create" | "edit" }) {
         <div className="mx-auto flex max-w-5xl items-center justify-between gap-4 px-5 py-3">
           <p className="text-sm text-destructive">{submitError}</p>
           <div className="flex shrink-0 gap-2">
-            <Button type="button" variant="ghost" onClick={() => navigate("/ordens-servico")}>Cancelar</Button>
+            <Button type="button" variant="ghost" onClick={() => navigate("/ordens-servico")}>{t("common.cancel")}</Button>
             {mode === "create" && (
-              <Button type="button" variant="outline" disabled={saving} onClick={() => void save(true)}>Salvar rascunho</Button>
+              <Button type="button" variant="outline" disabled={saving} onClick={() => void save(true)}>{t("common.saveDraft")}</Button>
             )}
             <Button type="submit" disabled={saving}>
-              {saving ? "Salvando…" : mode === "edit" ? "Salvar alterações" : "Abrir OS"}
+              {saving ? t("common.saving") : mode === "edit" ? t("common.saveChanges") : t("workOrders.submitCreate")}
             </Button>
           </div>
         </div>

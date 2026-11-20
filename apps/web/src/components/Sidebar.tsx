@@ -68,10 +68,10 @@ export function Sidebar() {
       )}
     >
       <div className={cn("flex h-16 shrink-0 items-center border-b border-sidebar-border", collapsed ? "justify-center px-0" : "gap-3 px-5")}>
-        <Link to="/" aria-label="Início" className={cn("flex shrink-0 items-center justify-center overflow-hidden rounded-md bg-white shadow-soft", collapsed ? "size-9 p-1" : "")}>
+        <Link to="/" aria-label={t("nav.home")} className={cn("flex shrink-0 items-center justify-center overflow-hidden rounded-md bg-white shadow-soft", collapsed ? "size-9 p-1" : "")}>
           <img src="/logo.jpg" alt="Inspev" className={cn(collapsed ? "h-full w-full object-contain" : "h-8 w-auto")} />
         </Link>
-        {!collapsed && <span className="truncate text-sm font-semibold tracking-tight text-foreground">Inspeção Veicular</span>}
+        {!collapsed && <span className="truncate text-sm font-semibold tracking-tight text-foreground">{t("nav.appSubtitle")}</span>}
       </div>
 
       <nav className="flex-1 overflow-y-auto px-2.5 py-4">

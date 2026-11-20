@@ -23,7 +23,7 @@ export function InspectorsListPage() {
   const [isDeleting, setIsDeleting] = useState(false);
 
   if (!has("inspectors.manage")) {
-    return <p className="text-sm text-muted-foreground">{t("common.error")}: Sem permissão.</p>;
+    return <p className="text-sm text-muted-foreground">{t("common.error")}: {t("common.noPermission")}</p>;
   }
 
   async function confirmDelete() {
@@ -31,11 +31,11 @@ export function InspectorsListPage() {
     setIsDeleting(true);
     try {
       await deleteInspector(deletingInspector.id);
-      toast(`Inspetor "${deletingInspector.name}" excluído.`, "success");
+      toast(t("inspectors.deletedToast", { name: deletingInspector.name }), "success");
       setDeletingInspector(null);
       void reload();
     } catch (e) {
-      toast(e instanceof Error ? e.message : "Falha ao excluir.", "error");
+      toast(e instanceof Error ? e.message : t("inspectors.deleteError"), "error");
     } finally {
       setIsDeleting(false);
     }
@@ -78,7 +78,7 @@ export function InspectorsListPage() {
           </div>
           <div className="space-y-1">
             <p className="font-semibold text-lg">{t("inspectors.noneYet")}</p>
-            <p className="text-sm text-muted-foreground">Cadastre o primeiro inspetor para começar.</p>
+            <p className="text-sm text-muted-foreground">{t("inspectors.noneSubtitle")}</p>
           </div>
           <Button onClick={() => navigate("/inspetores/novo")}>
             <Plus className="size-4" />
@@ -164,7 +164,7 @@ export function InspectorsListPage() {
       <ConfirmModal
         open={!!deletingInspector}
         title={t("dialogs.deleteTitle")}
-        description={deletingInspector ? `Deseja realmente excluir o inspetor "${deletingInspector.name}"?` : ""}
+        description={deletingInspector ? t("inspectors.deleteConfirmNamed", { name: deletingInspector.name }) : ""}
         confirmLabel={t("common.delete")}
         cancelLabel={t("common.cancel")}
         variant="danger"

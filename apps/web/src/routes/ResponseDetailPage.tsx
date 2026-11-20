@@ -1,9 +1,11 @@
 import { Link, useParams } from "react-router-dom";
-import { ANSWER_LABELS, formatLimitRange, vehicleLabel, type AnswerValue, type Question } from "@inspev/schema";
+import { useTranslation } from "react-i18next";
+import { formatLimitRange, vehicleLabel, type AnswerValue, type Question } from "@inspev/schema";
 import { useAsync } from "@/hooks/useAsync";
-import { getChecklist, getResponse, photoUrl } from "@/lib/api";
+import { getChecklist, getResponse } from "@/lib/api";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { AuthedPhoto } from "@/components/AuthedPhoto";
 
 const fmtDateTime = (d: Date) =>
   d.toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
@@ -13,6 +15,13 @@ const answerBadge: Record<AnswerValue, "success" | "warning" | "danger" | "secon
   atencao: "warning",
   nao_conforme: "danger",
   nao_se_aplica: "secondary",
+};
+
+const ANSWER_LABEL_KEY: Record<AnswerValue, string> = {
+  conforme: "laudo.conforming",
+  atencao: "laudo.attention",
+  nao_conforme: "laudo.nonConforming",
+  nao_se_aplica: "laudo.notApplicable",
 };
 
 /** Pivot questions sharing a groupKey into row×column cells. */
@@ -33,6 +42,7 @@ function groupByKey(questions: Question[]) {
 }
 
 export function ResponseDetailPage() {
+  const { t } = useTranslation();
   const { id = "" } = useParams();
   const { data, loading, error } = useAsync(async () => {
     const response = await getResponse(id);
@@ -45,7 +55,7 @@ export function ResponseDetailPage() {
     return (
       <div className="space-y-4">
         <BackLink />
-        <p className="text-sm text-nao-conforme">Erro ao carregar inspeção: {error?.message ?? "não encontrada"}</p>
+        <p className="text-sm text-nao-conforme">{t("response.loadError", { message: error?.message ?? t("response.notFound") })}</p>
       </div>
     );
   }
@@ -66,21 +76,21 @@ export function ResponseDetailPage() {
           <h1 className="font-mono text-2xl font-bold tracking-tight">{vehicleLabel(response)}</h1>
           <p className="text-sm text-muted-foreground">{template.name}</p>
         </div>
-        <Badge variant={approved ? "success" : "danger"}>{approved ? "Aprovado" : "Reprovado"}</Badge>
+        <Badge variant={approved ? "success" : "danger"}>{approved ? t("response.approved") : t("response.failed")}</Badge>
       </div>
 
       <Card>
         <CardContent className="grid grid-cols-2 gap-4 p-5 sm:grid-cols-4">
-          <Meta label="Iniciada" value={fmtDateTime(response.startedAt)} />
-          <Meta label="Concluída" value={response.completedAt ? fmtDateTime(response.completedAt) : "—"} />
-          <Meta label="Questões" value={String(response.answers.length)} />
-          <Meta label="Reprovações" value={String(nonConf)} accent={nonConf > 0 ? "nao-conforme" : undefined} />
+          <Meta label={t("response.started")} value={fmtDateTime(response.startedAt)} />
+          <Meta label={t("response.completed")} value={response.completedAt ? fmtDateTime(response.completedAt) : "—"} />
+          <Meta label={t("response.questions")} value={String(response.answers.length)} />
+          <Meta label={t("response.failures")} value={String(nonConf)} accent={nonConf > 0 ? "nao-conforme" : undefined} />
         </CardContent>
       </Card>
 
       <Card>
         <CardHeader>
-          <CardTitle>Respostas</CardTitle>
+          <CardTitle>{t("response.answers")}</CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
           {flatQuestions.map((q, i) => {
@@ -95,29 +105,34 @@ export function ResponseDetailPage() {
                     )}
                     {q.kind !== "texto_livre" &&
                       (a?.value ? (
-                        <Badge variant={answerBadge[a.value]} className="shrink-0">{ANSWER_LABELS[a.value]}</Badge>
+                        <Badge variant={answerBadge[a.value]} className="shrink-0">{t(ANSWER_LABEL_KEY[a.value])}</Badge>
                       ) : (
-                        <Badge variant="muted" className="shrink-0">Sem resposta</Badge>
+                        <Badge variant="muted" className="shrink-0">{t("response.noAnswer")}</Badge>
                       ))}
                   </div>
                 </div>
                 {q.kind === "numerico" && formatLimitRange(q.min, q.max, q.unit) && (
-                  <p className="mt-1 text-xs text-muted-foreground">Faixa: {formatLimitRange(q.min, q.max, q.unit)}</p>
+                  <p className="mt-1 text-xs text-muted-foreground">{t("response.range", { range: formatLimitRange(q.min, q.max, q.unit) })}</p>
                 )}
                 {q.kind === "texto_livre" && (
-                  <p className="mt-1 text-sm text-foreground">{a?.textValue || <span className="text-muted-foreground">Sem resposta</span>}</p>
+                  <p className="mt-1 text-sm text-foreground">{a?.textValue || <span className="text-muted-foreground">{t("response.noAnswer")}</span>}</p>
                 )}
                 {a?.note && <p className="mt-1.5 text-sm text-muted-foreground">{a.note}</p>}
                 {a && a.photos.length > 0 && (
                   <div className="mt-2 flex flex-wrap gap-3">
                     {a.photos.map((photo) => {
                       const file = photo.photoPath.split("/").pop()!;
-                      const url = photoUrl(response.id, q.id, file);
                       return (
-                        <a key={photo.slot} href={url} target="_blank" rel="noreferrer" className="block">
-                          <img src={url} alt={photo.slot} className="h-28 w-28 rounded-lg border border-border object-cover" />
+                        <div key={photo.slot}>
+                          <AuthedPhoto
+                            responseId={response.id}
+                            questionId={q.id}
+                            file={file}
+                            alt={photo.slot}
+                            className="h-28 w-28 rounded-lg border border-border object-cover"
+                          />
                           <p className="mt-1 max-w-28 truncate text-center text-xs text-muted-foreground">{photo.slot}</p>
-                        </a>
+                        </div>
                       );
                     })}
                   </div>
@@ -152,7 +167,7 @@ export function ResponseDetailPage() {
                                 ? `${a.numberValue}${q.unit ? ` ${q.unit}` : ""}`
                                 : "—"
                               : a?.value
-                                ? ANSWER_LABELS[a.value]
+                                ? t(ANSWER_LABEL_KEY[a.value])
                                 : "—";
                           return (
                             <td key={col} className="border-b border-border/40 p-2">{text}</td>
@@ -172,8 +187,9 @@ export function ResponseDetailPage() {
 }
 
 function BackLink() {
+  const { t } = useTranslation();
   return (
-    <Link to="/" className="text-sm font-medium text-muted-foreground hover:text-foreground">‹ Voltar ao painel</Link>
+    <Link to="/" className="text-sm font-medium text-muted-foreground hover:text-foreground">{t("response.backToDashboard")}</Link>
   );
 }
 
