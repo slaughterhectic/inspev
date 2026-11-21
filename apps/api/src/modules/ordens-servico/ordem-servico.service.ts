@@ -13,6 +13,12 @@ import * as repo from "./ordem-servico.repo";
 // any of them requires the assignment fields to be filled in.
 const ASSIGNED_STATUSES = new Set(["atribuida", "em_inspecao", "reprovada", "aprovada", "emitida", "entregue"]);
 
+// Statuses where an inspection is still open to be filled out. Once a response
+// is submitted the OS moves to "aprovada"/"reprovada" and leaves this set —
+// re-claiming or re-submitting against it past that point must be rejected,
+// not treated as a harmless repeat of an already-done action.
+const OPEN_FOR_INSPECTION_STATUSES = new Set(["atribuida", "em_inspecao"]);
+
 /**
  * Business logic for service orders. Inputs are already validated by the route's
  * zod-validator, so this layer covers existence checks and turns a foreign-key
@@ -121,7 +127,13 @@ export async function atribuirOrdem(id: string, input: AssignOrdemServico): Prom
 export async function claimOrdem(id: string, input: ClaimOrdemServico): Promise<OrdemServico> {
   const ordem = await repo.findOrdem(id);
   if (!ordem) throw new NotFoundError("Ordem de serviço");
-  if (ordem.inspetorId === input.inspetorId) return ordem as OrdemServico;
+  if (ordem.inspetorId === input.inspetorId) {
+    // Re-scanning the same OS's QR is only a harmless no-op while it's still
+    // open to be filled out — once it's moved past that (inspection already
+    // submitted), the QR must not reopen it for a second, duplicate response.
+    if (OPEN_FOR_INSPECTION_STATUSES.has(ordem.status)) return ordem as OrdemServico;
+    throw new ValidationError("Esta ordem de serviço já foi concluída e não pode ser reaberta.");
+  }
   if (ordem.inspetorId) {
     throw new ConflictError("Esta ordem de serviço já foi assumida por outro inspetor.");
   }

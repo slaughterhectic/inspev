@@ -24,7 +24,7 @@ export async function ingestResponse(
   }
   // An inspection can only be pushed against an OS handed to this inspector — the
   // OS is chosen on the device/queue from the assigned worklist, never free-form.
-  if (!(await repo.ordemAssignedTo(input.ordemServicoId, inspectorId))) {
+  if (!(await repo.ordemAssignedTo(input.ordemServicoId, inspectorId, input.id))) {
     console.warn(`[responses] ingest rejected: OS ${input.ordemServicoId} not assigned to inspector ${inspectorId} (response ${input.id})`);
     throw new ValidationError("Esta ordem de serviço não está atribuída a você.");
   }

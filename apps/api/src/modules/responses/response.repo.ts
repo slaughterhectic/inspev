@@ -84,11 +84,22 @@ export function templateExists(id: string): Promise<boolean> {
   );
 }
 
-/** Whether an OS exists and is assigned to this inspector — an inspection may
- * only be pushed against the inspector's own OS. */
-export function ordemAssignedTo(osId: string, inspectorId: string): Promise<boolean> {
+/** Whether an OS exists, is assigned to this inspector, and either is still
+ * open to be filled out or already holds this exact response (a legitimate
+ * idempotent retry after a flaky sync — the OS has by then correctly moved
+ * past "atribuida"/"em_inspecao" from that same submission, so the status
+ * alone can't be the gate). Without the second branch, a completed OS would
+ * reject its own retried response, not just a genuine second submission from
+ * a stale local cache or a re-claimed QR. */
+export function ordemAssignedTo(osId: string, inspectorId: string, responseId: string): Promise<boolean> {
   return db()`
-    select 1 from ordens_servico where id = ${osId} and inspetor_id = ${inspectorId} limit 1
+    select 1 from ordens_servico o
+    where o.id = ${osId} and o.inspetor_id = ${inspectorId}
+      and (
+        o.status in ('atribuida', 'em_inspecao')
+        or exists (select 1 from checklist_responses cr where cr.id = ${responseId} and cr.ordem_servico_id = o.id)
+      )
+    limit 1
   `.then((rows: unknown[]) => rows.length > 0);
 }
 
