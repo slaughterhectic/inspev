@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { ArrowLeft, Building2, Download, FileText, type LucideIcon, StickyNote, Truck, UserCheck, Wrench } from "lucide-react";
+import { ArrowLeft, Building2, ChevronDown, Download, FileText, IdCard, type LucideIcon, StickyNote, Truck, UserCheck, Wrench } from "lucide-react";
+import * as Collapsible from "@radix-ui/react-collapsible";
 import { QRCodeSVG } from "qrcode.react";
 import {
   InspectionKind,
@@ -9,12 +10,15 @@ import {
   NewOrdemServico,
   ServiceType,
   UpdateOrdemServico,
+  VEHICLE_REGISTRATION_KEYS,
+  type VehicleRegistration,
 } from "@inspev/schema";
 import {
   ApiError,
   createOrdem,
   fetchLaudoPdfBlobUrl,
   getOrdem,
+  getLaudo,
   listChecklists,
   listInspectors,
   updateOrdem,
@@ -31,6 +35,7 @@ import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { FieldError } from "@/components/ui/field-error";
 import { Badge } from "@/components/ui/badge";
+import { VehicleRegistrationFields, hasVehicleRegistration } from "@/components/VehicleRegistrationFields";
 import { fmtOsNumero, formatCpfCnpj, formatPlateInput, OS_STATUS_VARIANT } from "@/lib/utils";
 
 /** Date → value for an <input type="datetime-local"> (local time, minute precision). */
@@ -78,6 +83,22 @@ export function OrdemServicoEditorPage({ mode }: { mode: "create" | "edit" }) {
   const [checklistTemplateId, setChecklistTemplateId] = useState("");
   const [agendadaPara, setAgendadaPara] = useState("");
   const [observacoes, setObservacoes] = useState("");
+  const [registro, setRegistro] = useState<VehicleRegistration>({});
+  const [registroOpen, setRegistroOpen] = useState(false);
+  const registroTouched = useRef(false);
+
+  // Editing: show the CRLV data already on this OS's laudo.
+  const laudoQ = useAsync(
+    () => (mode === "edit" && id && has("laudos.view") ? getLaudo(id) : Promise.resolve(null)),
+    [mode, id],
+  );
+  useEffect(() => {
+    const l = laudoQ.data?.laudo;
+    if (!l || registroTouched.current) return;
+    const reg = Object.fromEntries(VEHICLE_REGISTRATION_KEYS.map((k) => [k, l[k] ?? null])) as VehicleRegistration;
+    setRegistro(reg);
+    if (hasVehicleRegistration(reg)) setRegistroOpen(true);
+  }, [laudoQ.data]);
 
   const [saving, setSaving] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
@@ -120,6 +141,7 @@ export function OrdemServicoEditorPage({ mode }: { mode: "create" | "edit" }) {
       checklistTemplateId: checklistTemplateId || null,
       agendadaPara: agendadaPara || null,
       observacoes: observacoes.trim() || null,
+      ...(registroTouched.current && has("laudos.edit") ? { veiculoRegistro: registro } : {}),
     };
 
     setSaving(true);
@@ -384,6 +406,30 @@ export function OrdemServicoEditorPage({ mode }: { mode: "create" | "edit" }) {
             maxLength={200}
           />
         </div>
+
+        {has("laudos.edit") && (
+          <Collapsible.Root open={registroOpen} onOpenChange={setRegistroOpen} className="rounded-xl border border-border bg-muted/20">
+            <Collapsible.Trigger asChild>
+              <button type="button" className="flex w-full items-center gap-3 px-4 py-3 text-left">
+                <IdCard className="size-[18px] shrink-0 text-primary" />
+                <span className="min-w-0 flex-1">
+                  <span className="block text-sm font-semibold">{t("workOrders.crlvTitle")}</span>
+                  <span className="block text-xs text-muted-foreground">{t("workOrders.crlvHint")}</span>
+                </span>
+                <ChevronDown className={`size-4 shrink-0 text-muted-foreground transition-transform ${registroOpen ? "rotate-180" : ""}`} />
+              </button>
+            </Collapsible.Trigger>
+            <Collapsible.Content className="border-t border-border px-4 py-4">
+              <VehicleRegistrationFields
+                value={registro}
+                onChange={(next) => {
+                  registroTouched.current = true;
+                  setRegistro(next);
+                }}
+              />
+            </Collapsible.Content>
+          </Collapsible.Root>
+        )}
       </Card>
 
       <Card className="space-y-5 p-6">

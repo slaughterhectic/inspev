@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import * as Collapsible from "@radix-ui/react-collapsible";
-import { Camera, Check, CheckCheck, ChevronLeft, ChevronRight, Loader2, MessageSquare, AlertTriangle } from "lucide-react";
+import { Camera, Check, CheckCheck, ChevronLeft, ChevronRight, Loader2, MessageSquare, AlertTriangle, Thermometer } from "lucide-react";
 import {
   deriveNumericVerdict,
   formatLimitRange,
@@ -126,6 +126,8 @@ export function InspectorFillPage() {
   const [view, setView] = useState<"stage" | "done">("stage");
   const [submitting, setSubmitting] = useState(false);
   const [uploading, setUploading] = useState<Set<string>>(new Set());
+  const [ambiente, setAmbiente] = useState<{ temperatura: string; umidade: string }>({ temperatura: "", umidade: "" });
+  const [horarios, setHorarios] = useState<Record<string, string>>({});
   const startedAt = useRef(new Date());
   const responseId = useRef<string>("");
 
@@ -141,6 +143,9 @@ export function InspectorFillPage() {
           ? (JSON.parse(persisted) as { responseId: string; startedAt: string; answers: Record<string, AnswerDraft> })
           : null;
         responseId.current = saved?.responseId ?? crypto.randomUUID();
+        const extra = saved as { ambiente?: { temperatura: string; umidade: string }; horarios?: Record<string, string> } | null;
+        if (extra?.ambiente) setAmbiente(extra.ambiente);
+        if (extra?.horarios) setHorarios(extra.horarios);
         if (saved) startedAt.current = new Date(saved.startedAt);
 
         const ordem = await getOrdem(osId);
@@ -164,11 +169,20 @@ export function InspectorFillPage() {
     const timer = setTimeout(() => {
       sessionStorage.setItem(
         storageKey,
-        JSON.stringify({ responseId: responseId.current, startedAt: startedAt.current.toISOString(), answers }),
+        JSON.stringify({ responseId: responseId.current, startedAt: startedAt.current.toISOString(), answers, ambiente, horarios }),
       );
     }, 400);
     return () => clearTimeout(timer);
-  }, [answers, template, storageKey]);
+  }, [answers, ambiente, horarios, template, storageKey]);
+
+  // Stage times for the laudo: stamped the first time each stage is opened.
+  useEffect(() => {
+    if (!template) return;
+    const key = `Etapa ${String(stageIndex + 1).padStart(2, "0")}`;
+    setHorarios((h) =>
+      h[key] ? h : { ...h, [key]: new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }) },
+    );
+  }, [stageIndex, template]);
 
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -283,6 +297,8 @@ export function InspectorFillPage() {
         startedAt: startedAt.current,
         completedAt: new Date(),
         answers: answerPayload,
+        ambiente: { temperatura: parseNum(ambiente.temperatura), umidade: parseNum(ambiente.umidade) },
+        horarios,
       });
       sessionStorage.removeItem(storageKey);
       setView("done");
@@ -341,6 +357,27 @@ export function InspectorFillPage() {
           <span className="rounded-md bg-conforme/12 px-2 py-1 text-conforme">A {totals.a}</span>
           <span className="rounded-md bg-nao-conforme/12 px-2 py-1 text-nao-conforme">R {totals.r}</span>
           <span className="rounded-md bg-muted px-2 py-1 text-muted-foreground">NA {totals.na}</span>
+        </div>
+      </Card>
+
+      {/* Ambient conditions (requisitos ambientais) — printed on the laudo */}
+      <Card className="flex flex-wrap items-center gap-3 p-3">
+        <Thermometer className="size-4 shrink-0 text-muted-foreground" />
+        <span className="text-xs font-semibold text-muted-foreground">{t("inspectorFill.ambient")}</span>
+        <div className="ml-auto flex flex-wrap gap-2">
+          {(["temperatura", "umidade"] as const).map((k) => (
+            <div key={k} className="flex h-9 items-center rounded-lg border border-input bg-background pr-2 focus-within:ring-2 focus-within:ring-ring">
+              <input
+                value={ambiente[k]}
+                onChange={(e) => setAmbiente((a) => ({ ...a, [k]: e.target.value }))}
+                inputMode="decimal"
+                placeholder={k === "temperatura" ? t("inspectorFill.temperature") : t("inspectorFill.humidity")}
+                aria-label={k === "temperatura" ? t("inspectorFill.temperature") : t("inspectorFill.humidity")}
+                className="h-full w-28 bg-transparent px-2 text-right text-sm font-semibold tabular-nums outline-none"
+              />
+              <span className="text-xs text-muted-foreground">{k === "temperatura" ? "°C" : "%"}</span>
+            </div>
+          ))}
         </div>
       </Card>
 

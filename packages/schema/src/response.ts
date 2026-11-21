@@ -2,6 +2,7 @@ import { z } from "zod";
 import { Id, Timestamp } from "./common";
 import { VehiclePlate, VehicleChassis } from "./plate";
 import { AnswerValue } from "./checklist";
+import { InspectionAmbient } from "./vehicle-registration";
 
 /** One captured photo for a question's named shot slot (see `Question.photoSlots`). */
 export const AnswerPhoto = z.object({
@@ -120,6 +121,10 @@ export const NewChecklistResponse = z
     startedAt: Timestamp,
     completedAt: Timestamp.nullable().optional(),
     answers: z.array(NewAnswer).min(1),
+    /** Temperature/humidity measured on site (optional; pre-1.2 clients omit it). */
+    ambiente: InspectionAmbient.optional(),
+    /** When each stage was started, label → "HH:MM" (filled automatically by the app). */
+    horarios: z.record(z.string().max(80), z.string().max(20)).optional(),
   })
   // A vehicle must be identifiable: plate for the common case, chassis when it
   // arrives without one.

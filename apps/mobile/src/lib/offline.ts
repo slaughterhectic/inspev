@@ -30,6 +30,9 @@ export type LocalResponse = {
   startedAt: string;
   completedAt: string;
   answers: LocalAnswer[];
+  /** On-site ambient readings and per-stage start times, copied onto the laudo. */
+  ambiente?: { temperatura: number | null; umidade: number | null };
+  horarios?: Record<string, string>;
 };
 
 // ---- assigned-OS worklist cache (pull-only) ----
@@ -214,6 +217,9 @@ export type LocalDraft = {
   visitedStageIds?: string[];
   /** Keyed by questionId. */
   answers: Record<string, DraftAnswer>;
+  /** Raw ambient inputs (kept as typed) and stage start times. */
+  ambiente?: { temperatura: string; umidade: string };
+  horarios?: Record<string, string>;
 };
 
 export async function saveDraft(draft: LocalDraft): Promise<void> {

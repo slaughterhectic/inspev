@@ -51,7 +51,15 @@ async function resolveMeasurements(response: ChecklistResponse | null): Promise<
 export async function getLaudo(osId: string): Promise<LaudoView> {
   const ordemServico = await getOrdem(osId); // throws NotFoundError if the OS is gone
   // Lazily create the laudo row so the web always has one to edit.
-  const laudo = (await repo.findLaudoByOs(osId)) ?? (await repo.upsertLaudoByOs(osId, {}));
+  const stored = (await repo.findLaudoByOs(osId)) ?? (await repo.upsertLaudoByOs(osId, {}));
+  // Owner/document/chassis were already typed on the OS — show them prefilled
+  // (saving the form persists them) instead of asking for them twice.
+  const laudo = {
+    ...stored,
+    proprietarioNome: stored.proprietarioNome ?? ordemServico.clienteNome,
+    proprietarioDocumento: stored.proprietarioDocumento ?? ordemServico.clienteDocumento,
+    chassi: stored.chassi ?? ordemServico.veiculoChassi,
+  };
 
   const responseId = await repo.findResponseIdForOs(osId);
   const response = responseId ? await findResponse(responseId) : null;

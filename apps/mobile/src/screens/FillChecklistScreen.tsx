@@ -92,6 +92,8 @@ export function FillChecklistScreen({
   const [visited, setVisited] = useState<Set<string>>(new Set());
   const [view, setView] = useState<"overview" | "stage">("overview");
   const [submitting, setSubmitting] = useState(false);
+  const [ambiente, setAmbiente] = useState({ temperatura: "", umidade: "" });
+  const [horarios, setHorarios] = useState<Record<string, string>>({});
   const startedAt = useRef(new Date());
   const responseId = useRef(resumeDraftId ?? uuidv4());
   const ready = useRef(false);
@@ -137,6 +139,8 @@ export function FillChecklistScreen({
             const idx = groupStages(t).findIndex((g) => g.id === draft.currentStageId);
             if (idx >= 0) setStageIndex(idx);
             if (draft.visitedStageIds) setVisited(new Set(draft.visitedStageIds));
+            if (draft.ambiente) setAmbiente(draft.ambiente);
+            if (draft.horarios) setHorarios(draft.horarios);
             dirty.current = true; // a resumed draft is already real
           }
         }
@@ -176,6 +180,8 @@ export function FillChecklistScreen({
         startedAt: startedAt.current.toISOString(),
         currentStageId: stages[stageIndex]?.id ?? null,
         visitedStageIds: Array.from(visited),
+        ambiente,
+        horarios,
         answers: Object.fromEntries(
           Object.entries(answers).map(([qid, a]) => [
             qid,
@@ -191,7 +197,7 @@ export function FillChecklistScreen({
       });
     }, 400);
     return () => clearTimeout(timer);
-  }, [answers, stageIndex, visited, template, stages, ordem, ordemServicoId]);
+  }, [answers, stageIndex, visited, ambiente, horarios, template, stages, ordem, ordemServicoId]);
 
   // Android back: stage → overview → leave.
   useEffect(() => {
@@ -297,6 +303,8 @@ export function FillChecklistScreen({
         vehicleChassis: ordem.veiculoChassi ?? "",
         startedAt: startedAt.current.toISOString(),
         completedAt: new Date().toISOString(),
+        ambiente: { temperatura: parseNum(ambiente.temperatura), umidade: parseNum(ambiente.umidade) },
+        horarios,
         answers: template.questions.map((q) => {
           const a = draft(q.id);
           const photos: LocalAnswerPhoto[] = Object.entries(a.photos).map(([idx, photo]) => ({
@@ -356,6 +364,14 @@ export function FillChecklistScreen({
     if (!s) return;
     setStageIndex(i);
     setView("stage");
+    // Stage start time for the laudo's "horário de inspeção", stamped on first entry.
+    const label = `Etapa ${String(i + 1).padStart(2, "0")}`;
+    setHorarios((h) => {
+      if (h[label]) return h;
+      const d = new Date();
+      dirty.current = true;
+      return { ...h, [label]: `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}` };
+    });
     const key = stageKey(s, i);
     setVisited((prev) => (prev.has(key) ? prev : new Set(prev).add(key)));
   }
@@ -444,6 +460,31 @@ export function FillChecklistScreen({
               <Count label="Aprovados" value={nA} color={answerColor.conforme} />
               <Count label="Reprovados" value={nR} color={answerColor.nao_conforme} />
               <Count label="N/A" value={nNA} color={answerColor.nao_se_aplica} />
+            </View>
+          </View>
+
+          <View style={styles.ambient}>
+            <View style={styles.ambientHead}>
+              <Ionicons name="thermometer-outline" size={16} color={colors.textMuted} />
+              <Text style={styles.ambientTitle}>Condições ambientais</Text>
+            </View>
+            <View style={styles.ambientRow}>
+              {(["temperatura", "umidade"] as const).map((k) => (
+                <View key={k} style={styles.ambientField}>
+                  <TextInput
+                    value={ambiente[k]}
+                    onChangeText={(v) => {
+                      dirty.current = true;
+                      setAmbiente((a) => ({ ...a, [k]: v }));
+                    }}
+                    keyboardType="decimal-pad"
+                    placeholder={k === "temperatura" ? "Temperatura" : "Umidade"}
+                    placeholderTextColor={colors.textFaint}
+                    style={styles.ambientInput}
+                  />
+                  <Text style={styles.ambientUnit}>{k === "temperatura" ? "°C" : "%"}</Text>
+                </View>
+              ))}
             </View>
           </View>
 
@@ -629,6 +670,13 @@ const styles = StyleSheet.create({
   stageBody: { padding: 12, paddingBottom: 32, gap: 8 },
   summary: { backgroundColor: colors.surface, borderRadius: 14, padding: 16, borderWidth: 1, borderColor: colors.border, gap: 12, ...shadow.card },
   summaryTop: { flexDirection: "row", alignItems: "center", gap: 12 },
+  ambient: { backgroundColor: colors.surface, borderRadius: 14, padding: 14, borderWidth: 1, borderColor: colors.border, gap: 10 },
+  ambientHead: { flexDirection: "row", alignItems: "center", gap: 6 },
+  ambientTitle: { fontSize: 13, fontFamily: fonts.semibold, color: colors.textMuted },
+  ambientRow: { flexDirection: "row", gap: 10 },
+  ambientField: { flex: 1, flexDirection: "row", alignItems: "center", borderWidth: 1, borderColor: colors.border, borderRadius: 10, backgroundColor: colors.bg, paddingRight: 12 },
+  ambientInput: { flex: 1, paddingHorizontal: 12, paddingVertical: 10, fontSize: 16, fontFamily: fonts.semibold, color: colors.text },
+  ambientUnit: { fontSize: 14, fontFamily: fonts.semibold, color: colors.textMuted },
   pctBadge: { width: 72, height: 72, borderRadius: 36, borderWidth: 3, borderColor: colors.primary, alignItems: "center", justifyContent: "center" },
   pctText: { fontSize: 18, fontFamily: fonts.bold, color: colors.text },
   pctSub: { fontSize: 11, fontFamily: fonts.medium, color: colors.textMuted },

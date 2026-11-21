@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { VehicleRegistration } from "./vehicle-registration";
 import { Id, Timestamp } from "./common";
 import { VehiclePlate, VehicleChassis } from "./plate";
 import { isValidCpfCnpj } from "./document";
@@ -131,6 +132,8 @@ const OrdemServicoInputBase = z.object({
   checklistTemplateId: Id.nullable().optional(),
   agendadaPara: Timestamp.nullable().optional(),
   observacoes: optionalText(2000),
+  /** CRLV data typed by reception; stored on the OS's laudo, not the OS row. */
+  veiculoRegistro: VehicleRegistration.optional(),
 });
 
 /**

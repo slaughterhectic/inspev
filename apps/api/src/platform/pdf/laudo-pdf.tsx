@@ -482,7 +482,7 @@ export async function renderLaudoPdf(view: LaudoView, template: ChecklistTemplat
         {/* ---- Requisitos ambientais ---- */}
         <View style={s.sectionGap} />
         <View style={s.box} wrap={false}>
-          <BlockHead num="" title="REQUISITOS AMBIENTAIS" right="EIME: PI072" />
+          <BlockHead num="" title="REQUISITOS AMBIENTAIS E HORÁRIOS" right="EIME: PI072" />
           <View style={s.row}>
             <Field label="TEMPERATURA (ºC)" value={laudo.ambienteTemperatura} />
             <Field label="UMIDADE (%)" value={laudo.ambienteUmidade} />
@@ -491,8 +491,11 @@ export async function renderLaudoPdf(view: LaudoView, template: ChecklistTemplat
           </View>
           {horarios.length > 0 && (
             <View style={[s.row, { borderTopWidth: 0.5, borderColor: GRID, flexWrap: "wrap" }]}>
-              {horarios.map(([etapa, hora], i) => (
-                <Field key={etapa} label={etapa.toUpperCase()} value={hora} last={i === horarios.length - 1} />
+              {horarios.map(([etapa, hora]) => (
+                <View key={etapa} style={[s.cell, { width: "16.66%", borderBottomWidth: 0.5 }]}>
+                  <Text style={s.fieldLabel}>{t(etapa.toUpperCase())}</Text>
+                  <Text style={s.fieldValue}>{t(hora)}</Text>
+                </View>
               ))}
             </View>
           )}

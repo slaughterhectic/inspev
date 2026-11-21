@@ -68,6 +68,8 @@ async function pushResponse(local: LocalResponse): Promise<void> {
     startedAt: new Date(local.startedAt),
     completedAt: new Date(local.completedAt),
     answers,
+    ...(local.ambiente ? { ambiente: local.ambiente } : {}),
+    ...(local.horarios ? { horarios: local.horarios } : {}),
   });
   await markResponseSynced(local.id);
 }

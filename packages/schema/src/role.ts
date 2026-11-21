@@ -53,7 +53,7 @@ export const SEED_ROLES: { name: string; permissions: Permission[] }[] = [
   },
   {
     name: "Recepção",
-    permissions: ["os.view", "os.create", "os.assign", "responses.view", "laudos.view"],
+    permissions: ["os.view", "os.create", "os.assign", "responses.view", "laudos.view", "laudos.edit"],
   },
   {
     name: "Qualidade",

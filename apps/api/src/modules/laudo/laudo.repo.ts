@@ -101,6 +101,33 @@ export async function upsertLaudoByOs(
   return parseLaudoRow(row);
 }
 
+/**
+ * Merges a partial update into the OS's laudo row (creating it if missing):
+ * only keys present in `patch` change, so reception's CRLV data and the
+ * inspector's ambient readings never clobber each other. `onlyEmpty` fills
+ * just the fields that are still null (horários: just the missing keys) —
+ * used for values arriving from the field, which must not overwrite an edit
+ * already made in the office.
+ */
+export async function patchLaudoByOs(
+  osId: string,
+  patch: UpsertOrdemServicoLaudo,
+  opts: { onlyEmpty?: boolean } = {},
+): Promise<OrdemServicoLaudo> {
+  const current = await findLaudoByOs(osId);
+  const merged: Record<string, unknown> = current ? { ...current } : {};
+  for (const [key, value] of Object.entries(patch)) {
+    if (value === undefined || key === "horarios") continue;
+    if (opts.onlyEmpty && merged[key] != null) continue;
+    merged[key] = value;
+  }
+  if (patch.horarios) {
+    const existing = (current?.horarios ?? {}) as Record<string, string>;
+    merged.horarios = opts.onlyEmpty ? { ...patch.horarios, ...existing } : { ...existing, ...patch.horarios };
+  }
+  return upsertLaudoByOs(osId, merged as UpsertOrdemServicoLaudo);
+}
+
 /** The most recent inspection response linked to an OS, or null if none is linked. */
 export async function findResponseIdForOs(osId: string): Promise<string | null> {
   const sql = db();

@@ -8,9 +8,12 @@ import {
   type LaudoMeasurement,
   type LaudoView,
   type UpsertOrdemServicoLaudo,
+  VEHICLE_REGISTRATION_KEYS,
+  type VehicleRegistration,
 } from "@inspev/schema";
 import { getLaudo, issueCertificate, fetchLaudoPdfBlobUrl, fetchCertificatePdfBlobUrl, saveLaudo, listInspectors } from "@/lib/api";
 import { useAsync } from "@/hooks/useAsync";
+import { VehicleRegistrationFields } from "@/components/VehicleRegistrationFields";
 import { useSession } from "@/lib/session";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { PdfLinkButton } from "@/components/PdfLinkButton";
@@ -182,35 +185,32 @@ function LaudoForm({
 
   const readOnly = !has("laudos.edit");
 
+  const registro = Object.fromEntries(VEHICLE_REGISTRATION_KEYS.map((k) => [k, form[k] ?? null])) as VehicleRegistration;
+
   return (
     <Card>
       <CardHeader>
         <CardTitle>{t("laudo.blockTitle")}</CardTitle>
+        <p className="text-sm text-muted-foreground">{t("laudo.blockHint")}</p>
       </CardHeader>
-      <CardContent className="space-y-5">
-        <div className="grid gap-4 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3">
-          <Labeled label={t("laudo.fields.proprietario")}><Input disabled={readOnly} value={form.proprietarioNome ?? ""} onChange={(e) => field("proprietarioNome", e.target.value)} /></Labeled>
-          <Labeled label={t("laudo.fields.documento")}><Input disabled={readOnly} value={form.proprietarioDocumento ?? ""} onChange={(e) => field("proprietarioDocumento", e.target.value)} /></Labeled>
-          <Labeled label={t("laudo.fields.chassi")}><Input disabled={readOnly} value={form.chassi ?? ""} onChange={(e) => field("chassi", e.target.value)} /></Labeled>
-          <Labeled label={t("laudo.fields.renavam")}><Input disabled={readOnly} value={form.renavam ?? ""} onChange={(e) => field("renavam", e.target.value)} /></Labeled>
-          <Labeled label={t("laudo.fields.marcaModelo")}><Input disabled={readOnly} value={form.marcaModelo ?? ""} onChange={(e) => field("marcaModelo", e.target.value)} /></Labeled>
-          <Labeled label={t("laudo.fields.cor")}><Input disabled={readOnly} value={form.cor ?? ""} onChange={(e) => field("cor", e.target.value)} /></Labeled>
-          <Labeled label={t("laudo.fields.anoFabricacao")}><Input disabled={readOnly} type="number" value={form.anoFabricacao ?? ""} onChange={(e) => field("anoFabricacao", e.target.value ? Number(e.target.value) : null)} /></Labeled>
-          <Labeled label={t("laudo.fields.anoModelo")}><Input disabled={readOnly} type="number" value={form.anoModelo ?? ""} onChange={(e) => field("anoModelo", e.target.value ? Number(e.target.value) : null)} /></Labeled>
-          <Labeled label={t("laudo.fields.especieTipo")}><Input disabled={readOnly} value={form.especieTipo ?? ""} onChange={(e) => field("especieTipo", e.target.value)} /></Labeled>
-          <Labeled label={t("laudo.fields.combustivel")}><Input disabled={readOnly} value={form.combustivel ?? ""} onChange={(e) => field("combustivel", e.target.value)} /></Labeled>
-          <Labeled label={t("laudo.fields.potenciaCilindrada")}><Input disabled={readOnly} value={form.potenciaCilindrada ?? ""} onChange={(e) => field("potenciaCilindrada", e.target.value)} /></Labeled>
-          <Labeled label={t("laudo.fields.numLugares")}><Input disabled={readOnly} type="number" value={form.numLugares ?? ""} onChange={(e) => field("numLugares", e.target.value ? Number(e.target.value) : null)} /></Labeled>
-          <Labeled label={t("laudo.fields.carroceria")}><Input disabled={readOnly} value={form.carroceria ?? ""} onChange={(e) => field("carroceria", e.target.value)} /></Labeled>
-          <Labeled label={t("laudo.fields.qtdEixos")}><Input disabled={readOnly} type="number" value={form.qtdEixos ?? ""} onChange={(e) => field("qtdEixos", e.target.value ? Number(e.target.value) : null)} /></Labeled>
-          <Labeled label={t("laudo.fields.qtdRodas")}><Input disabled={readOnly} type="number" value={form.qtdRodas ?? ""} onChange={(e) => field("qtdRodas", e.target.value ? Number(e.target.value) : null)} /></Labeled>
-          <Labeled label={t("laudo.fields.taraKg")}><Input disabled={readOnly} type="number" value={form.taraKg ?? ""} onChange={(e) => field("taraKg", e.target.value ? Number(e.target.value) : null)} /></Labeled>
-          <Labeled label={t("laudo.fields.pbtKg")}><Input disabled={readOnly} type="number" value={form.pbtKg ?? ""} onChange={(e) => field("pbtKg", e.target.value ? Number(e.target.value) : null)} /></Labeled>
-          <Labeled label={t("laudo.fields.cmtKg")}><Input disabled={readOnly} type="number" value={form.cmtKg ?? ""} onChange={(e) => field("cmtKg", e.target.value ? Number(e.target.value) : null)} /></Labeled>
-          <Labeled label={t("laudo.fields.temperatura")}><Input disabled={readOnly} type="number" value={form.ambienteTemperatura ?? ""} onChange={(e) => field("ambienteTemperatura", e.target.value ? Number(e.target.value) : null)} /></Labeled>
-          <Labeled label={t("laudo.fields.umidade")}><Input disabled={readOnly} type="number" value={form.ambienteUmidade ?? ""} onChange={(e) => field("ambienteUmidade", e.target.value ? Number(e.target.value) : null)} /></Labeled>
-        </div>
+      <CardContent className="space-y-6">
+        <LaudoSection title={t("laudo.ownerSection")} who={t("laudo.whoOs")}>
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            <Labeled label={t("laudo.fields.proprietario")}><Input disabled={readOnly} value={form.proprietarioNome ?? ""} onChange={(e) => field("proprietarioNome", e.target.value)} /></Labeled>
+            <Labeled label={t("laudo.fields.documento")}><Input disabled={readOnly} value={form.proprietarioDocumento ?? ""} onChange={(e) => field("proprietarioDocumento", e.target.value)} /></Labeled>
+            <Labeled label={t("laudo.fields.chassi")}><Input disabled={readOnly} value={form.chassi ?? ""} onChange={(e) => field("chassi", e.target.value)} /></Labeled>
+          </div>
+        </LaudoSection>
 
+        <LaudoSection title={t("laudo.vehicleSection")} who={t("laudo.whoReception")}>
+          <VehicleRegistrationFields value={registro} readOnly={readOnly} onChange={(next) => setForm((f) => ({ ...f, ...next }))} />
+        </LaudoSection>
+
+        <LaudoSection title={t("laudo.ambientSection")} who={t("laudo.whoInspector")}>
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            <Labeled label={t("laudo.fields.temperatura")}><Input disabled={readOnly} type="number" value={form.ambienteTemperatura ?? ""} onChange={(e) => field("ambienteTemperatura", e.target.value ? Number(e.target.value) : null)} /></Labeled>
+            <Labeled label={t("laudo.fields.umidade")}><Input disabled={readOnly} type="number" value={form.ambienteUmidade ?? ""} onChange={(e) => field("ambienteUmidade", e.target.value ? Number(e.target.value) : null)} /></Labeled>
+          </div>
         <div className="space-y-2">
           <Label>{t("laudo.stageTimes")}</Label>
           {horarios.map(([etapa, hora], i) => (
@@ -242,6 +242,7 @@ function LaudoForm({
             </Button>
           )}
         </div>
+        </LaudoSection>
 
         {error && <p className="text-sm text-destructive">{error}</p>}
         {!readOnly && (
@@ -251,6 +252,18 @@ function LaudoForm({
         )}
       </CardContent>
     </Card>
+  );
+}
+
+function LaudoSection({ title, who, children }: { title: string; who: string; children: React.ReactNode }) {
+  return (
+    <section className="space-y-3 rounded-xl border border-border/70 p-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h3 className="text-sm font-semibold">{title}</h3>
+        <span className="rounded-full bg-muted px-2.5 py-0.5 text-[11px] font-medium text-muted-foreground">{who}</span>
+      </div>
+      {children}
+    </section>
   );
 }
 

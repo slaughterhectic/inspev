@@ -1,6 +1,7 @@
 export * from "./version";
 export * from "./common";
 export * from "./plate";
+export * from "./vehicle-registration";
 export * from "./document";
 export * from "./service-type";
 export * from "./permission";

@@ -8,6 +8,7 @@ import {
 import type { BunFile } from "bun";
 import type { ChecklistResponse, NewChecklistResponse, PhotoUploadResult } from "@inspev/schema";
 import * as repo from "./response.repo";
+import { patchLaudoByOs } from "../laudo/laudo.repo";
 
 function pgCode(e: unknown): string | undefined {
   const err = e as { errno?: string; code?: string };
@@ -29,7 +30,21 @@ export async function ingestResponse(
     throw new ValidationError("Esta ordem de serviço não está atribuída a você.");
   }
   try {
-    return await repo.insertResponse(input, inspectorId);
+    const result = await repo.insertResponse(input, inspectorId);
+    // Ambient readings and stage times taken on site go onto the laudo, filling
+    // only what the office hasn't already set.
+    if (result.created && (input.ambiente || input.horarios)) {
+      await patchLaudoByOs(
+        input.ordemServicoId,
+        {
+          ambienteTemperatura: input.ambiente?.temperatura ?? undefined,
+          ambienteUmidade: input.ambiente?.umidade ?? undefined,
+          horarios: input.horarios,
+        },
+        { onlyEmpty: true },
+      );
+    }
+    return result;
   } catch (e) {
     const code = pgCode(e);
     if (code === "23503" || code === "23514") {

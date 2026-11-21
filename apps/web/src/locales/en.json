@@ -145,7 +145,9 @@
     "notesPlaceholder": "Optional — notes about the work order",
     "clientNotProvided": "Client not provided",
     "loadError": "Could not load: {{message}}",
-    "saveError": "Failed to save."
+    "saveError": "Failed to save.",
+    "crlvTitle": "Vehicle registration (CRLV)",
+    "crlvHint": "Optional — fill from the vehicle document; goes straight to the report."
   },
   "inspectionKind": {
     "inicial": "Initial",
@@ -178,7 +180,7 @@
     "countNonConforming": "{{count}} Non-conforming",
     "zeroNonConformities": "0 Non-Conformities",
     "countMeasurements": "{{count}} Recorded Measurements",
-    "blockTitle": "Block A/C — Identification and Environment",
+    "blockTitle": "Report data",
     "measurementsTitle": "Measurements",
     "noCertificatesForOs": "No certificates issued for this work order.",
     "certTypeLabel": "Type",
@@ -211,7 +213,14 @@
       "cmtKg": "GCW (kg)",
       "temperatura": "Temperature (°C)",
       "umidade": "Humidity (%)"
-    }
+    },
+    "blockHint": "Review before issuing. Each block arrives pre-filled by whoever knows it — here you just check or correct.",
+    "ownerSection": "Owner and identification",
+    "whoOs": "From the work order",
+    "vehicleSection": "Current vehicle data (CRLV)",
+    "whoReception": "Reception — when opening the order",
+    "ambientSection": "Inspection environment and times",
+    "whoInspector": "Inspector — recorded in the app"
   },
   "checklistEditor": {
     "untitled": "Untitled Checklist",
@@ -450,7 +459,10 @@
     "verdict": "Result",
     "details": "Note and photos",
     "approvedWithAttention": "Approved with attention",
-    "photos": "Photos {{done}}/{{total}}"
+    "photos": "Photos {{done}}/{{total}}",
+    "ambient": "Ambient conditions",
+    "temperature": "Temperature",
+    "humidity": "Humidity"
   },
   "inspectorScan": {
     "title": "Scan Work Order QR",

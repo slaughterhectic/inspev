@@ -8,6 +8,14 @@ import type {
   UpdateOrdemServico,
 } from "@inspev/schema";
 import * as repo from "./ordem-servico.repo";
+import { patchLaudoByOs } from "../laudo/laudo.repo";
+
+/** Copies the CRLV data typed on the OS form onto the OS's laudo (only fields sent). */
+async function saveVehicleRegistration(osId: string, input: { veiculoRegistro?: Record<string, unknown> }) {
+  const reg = input.veiculoRegistro;
+  if (!reg || !Object.values(reg).some((v) => v !== undefined)) return;
+  await patchLaudoByOs(osId, reg);
+}
 
 // Statuses that mean the OS is (or has been) in an inspector's hands — reaching
 // any of them requires the assignment fields to be filled in.
@@ -71,11 +79,14 @@ export async function createOrdem(input: NewOrdemServico): Promise<OrdemServico>
   const status = (
     input.status === "aberta" && input.inspetorId && input.checklistTemplateId ? "atribuida" : input.status
   ) as NewOrdemServico["status"];
+  let created: OrdemServico;
   try {
-    return await repo.insertOrdem({ ...input, status });
+    created = await repo.insertOrdem({ ...input, status });
   } catch (e) {
     rethrowFk(e);
   }
+  await saveVehicleRegistration(created.id, input);
+  return created;
 }
 
 export async function updateOrdem(id: string, input: UpdateOrdemServico): Promise<OrdemServico> {
@@ -87,6 +98,7 @@ export async function updateOrdem(id: string, input: UpdateOrdemServico): Promis
     rethrowFk(e);
   }
   if (!updated) throw new NotFoundError("Ordem de serviço");
+  await saveVehicleRegistration(id, input);
   return updated;
 }
 

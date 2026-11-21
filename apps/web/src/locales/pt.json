@@ -145,7 +145,9 @@
     "notesPlaceholder": "Opcional — anotações sobre a OS",
     "clientNotProvided": "Cliente não informado",
     "loadError": "Não foi possível carregar: {{message}}",
-    "saveError": "Falha ao salvar."
+    "saveError": "Falha ao salvar.",
+    "crlvTitle": "Dados do veículo (CRLV)",
+    "crlvHint": "Opcional — preencha a partir do documento do veículo; vai direto para o laudo."
   },
   "inspectionKind": {
     "inicial": "Inicial",
@@ -178,7 +180,7 @@
     "countNonConforming": "{{count}} Não conformes",
     "zeroNonConformities": "0 Não conformidades",
     "countMeasurements": "{{count}} Medições registradas",
-    "blockTitle": "Bloco A/C — Identificação e ambiente",
+    "blockTitle": "Dados do laudo",
     "measurementsTitle": "Medições",
     "noCertificatesForOs": "Nenhum certificado emitido para esta OS.",
     "certTypeLabel": "Tipo",
@@ -211,7 +213,14 @@
       "cmtKg": "CMT (kg)",
       "temperatura": "Temperatura (°C)",
       "umidade": "Umidade (%)"
-    }
+    },
+    "blockHint": "Revise antes de emitir. Cada bloco já chega preenchido por quem o conhece — aqui você só confere ou corrige.",
+    "ownerSection": "Proprietário e identificação",
+    "whoOs": "Vem da OS",
+    "vehicleSection": "Dados atuais do veículo (CRLV)",
+    "whoReception": "Recepção — ao abrir a OS",
+    "ambientSection": "Ambiente e horários da inspeção",
+    "whoInspector": "Inspetor — registrado no app"
   },
   "checklistEditor": {
     "untitled": "Checklist sem título",
@@ -450,7 +459,10 @@
     "verdict": "Resultado",
     "details": "Observação e fotos",
     "approvedWithAttention": "Aprovado com atenção",
-    "photos": "Fotos {{done}}/{{total}}"
+    "photos": "Fotos {{done}}/{{total}}",
+    "ambient": "Condições ambientais",
+    "temperature": "Temperatura",
+    "humidity": "Umidade"
   },
   "inspectorScan": {
     "title": "Escanear QR da ordem",
