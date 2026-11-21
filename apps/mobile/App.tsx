@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, Text, View, BackHandler } from "react-native";
 import * as Notifications from "expo-notifications";
 import { SafeAreaProvider, useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
@@ -102,10 +102,27 @@ function MainApp({
   const sync = useSync(onRevoked);
   const dialog = useDialog();
 
-  // Tapping a work-order notification brings the inspector to the queue —
-  // unless they're mid-fill, which we never interrupt (the draft is safe anyway).
   const routeRef = useRef(route);
   routeRef.current = route;
+
+  // Android hardware/gesture back for the app-level routes. Child effects run
+  // first, so this listener is called *before* the fill screen's own one: hand
+  // "fill" back (return false) so FillChecklistScreen handles stage → overview →
+  // leave; the scanner returns to the queue; on the queue the system default
+  // applies (app goes to the background).
+  useEffect(() => {
+    const sub = BackHandler.addEventListener("hardwareBackPress", () => {
+      if (routeRef.current.name === "scan") {
+        setRoute({ name: "queue" });
+        return true;
+      }
+      return false;
+    });
+    return () => sub.remove();
+  }, []);
+
+  // Tapping a work-order notification brings the inspector to the queue —
+  // unless they're mid-fill, which we never interrupt (the draft is safe anyway).
   useEffect(() => {
     const sub = Notifications.addNotificationResponseReceivedListener(() => {
       if (routeRef.current.name !== "fill") setRoute({ name: "queue" });
