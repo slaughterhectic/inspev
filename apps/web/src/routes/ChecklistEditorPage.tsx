@@ -19,7 +19,9 @@ import {
   X,
   ChevronDown,
   ChevronRight,
+  FlaskConical,
 } from "lucide-react";
+import { ExperimentalBadge } from "@/components/ExperimentalBadge";
 import {
   expandGroupGenerator,
   NewChecklistTemplate,
@@ -556,6 +558,7 @@ function PhotoSlotsEditor({ slots, onChange }: { slots: string[]; onChange: (slo
           <Label className="text-xs font-semibold cursor-pointer text-foreground" onClick={toggleRequirePhoto}>
             {t("checklistEditor.requirePhoto")}
           </Label>
+          <ExperimentalBadge size="xs" />
         </div>
         <button
           type="button"
@@ -708,10 +711,30 @@ function QuestionEditor({
               >
                 <Icon className="size-3.5" />
                 {kindLabels[k]}
+                {k === "texto_livre" && (
+                  <ExperimentalBadge size="xs" variant="pill" className="ml-1" />
+                )}
               </button>
             );
           })}
         </div>
+
+        {q.kind === "texto_livre" && (
+          <div className="flex items-start gap-3 rounded-xl border border-amber-500/20 bg-amber-500/5 p-3.5 text-xs">
+            <FlaskConical className="mt-0.5 size-4 shrink-0 text-amber-400" />
+            <div className="space-y-1">
+              <div className="flex items-center gap-2">
+                <span className="font-semibold text-foreground">
+                  {t("checklistEditor.freeTextBannerTitle")}
+                </span>
+                <ExperimentalBadge size="xs" />
+              </div>
+              <p className="text-muted-foreground leading-relaxed">
+                {t("checklistEditor.freeTextBannerDesc")}
+              </p>
+            </div>
+          </div>
+        )}
 
         {q.kind === "numerico" && (
           <div className="grid grid-cols-2 gap-2 rounded-lg bg-muted/40 p-3 sm:grid-cols-3 lg:grid-cols-6">

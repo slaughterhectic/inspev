@@ -19,6 +19,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Segmented, type SegmentOption } from "@/components/ui/segmented";
 import { useToast } from "@/components/ui/toast";
 import { Portal } from "@/components/ui/portal";
+import { ExperimentalBadge } from "@/components/ExperimentalBadge";
 import { cn } from "@/lib/utils";
 
 /**
@@ -687,13 +688,18 @@ function ItemRow({
       </div>
 
       {q.kind === "texto_livre" && (
-        <Textarea
-          value={a?.textValue ?? ""}
-          onChange={(e) => onChange({ textValue: e.target.value })}
-          placeholder={t("inspectorFill.freeTextPlaceholder")}
-          rows={2}
-          className="mt-2"
-        />
+        <div className="mt-2 space-y-1.5">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-semibold text-muted-foreground">{t("checklists.freeText")}</span>
+            <ExperimentalBadge size="xs" />
+          </div>
+          <Textarea
+            value={a?.textValue ?? ""}
+            onChange={(e) => onChange({ textValue: e.target.value })}
+            placeholder={t("inspectorFill.freeTextPlaceholder")}
+            rows={2}
+          />
+        </div>
       )}
 
       <Collapsible.Content className="mt-3 space-y-3 rounded-lg bg-muted/40 p-3 sm:ml-[68px]">

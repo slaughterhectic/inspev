@@ -17,9 +17,39 @@ of overwriting, and keep entries short (what changed, why, what's still open).
 `inspev-mvp` — an INSPEV vehicle-inspection platform prototype: Hono API on
 Bun (`apps/api`), React+Vite web (`apps/web`), Expo React Native mobile
 (`apps/mobile`), shared Zod schema (`packages/schema`). Local dev: Postgres via
-`docker compose` on port 5433, API on 3034, web on 5174.
+`docker compose` on port 5438, API on 3034, web on 5174.
 
 ## Status & Handoff Log (newest first)
+
+### 2026-11-22 (Part 2) — Antigravity
+- **Experimental Indicators (Sidebar & Checklist Editor)**:
+  - Created reusable `apps/web/src/components/ExperimentalBadge.tsx` adopting Linear-inspired restrained amber badge (`bg-amber-500/10`, hairline border, `FlaskConical` icon, sizes `xs`/`sm`/`md`, variants `pill`/`subtle`/`dot`).
+  - Added i18n support in `en.json` and `pt.json` for experimental badges and free-text callouts.
+  - Sidebar: Marked `Schedule & assign`, `Certificates`, `Non-Conformities`, and `Instruments` as experimental with trailing `[Exp]` badges when expanded and discrete dot indicators with tooltip when collapsed.
+  - Checklist Editor: Added experimental badge next to "Require photo for this check", inline badge on "Free text" type toggle, and informative callout card for free-text question configurations.
+  - Verified `bun run typecheck` passes clean across all packages; web dev server hot-reloaded cleanly.
+
+### 2026-11-22 — Antigravity
+- **Pulled Latest Changes from Origin (`origin/main` at `d03ab84`)**:
+  - Received 15 new commits covering i18n support, live SSE work order updates, audit trails, calendar/distribution boards, signatures, and regulatory checklist template library.
+  - Ran `bun install` and applied new migrations `0015_question_item_code.sql` through `0020_reconcile_assignment_status.sql` against the database on port 5438.
+  - Seeded 14 built-in regulatory checklist templates via `scripts/seed-templates.ts`.
+  - Typechecked all monorepo packages clean.
+  - Restarted API on `http://localhost:3034` and Web on `http://localhost:5174`, verified both responding 200.
+
+### 2026-11-21 — Antigravity
+- **Resolved Port Conflict**:
+  - Relocated Inspev's Postgres host port binding from `5433` to `5438` across `docker-compose.yml`, `.env`, and `.env.example`, freeing port `5433` for MasterIA's local DB requirements.
+  - Recreated `inspev-postgres` container on port 5438 and restarted API with updated database port.
+
+### 2026-11-20 — Antigravity
+- **Environment & Services Booted**:
+  - Started Docker Desktop user service (`systemctl --user start docker-desktop`) and brought up Postgres (`inspev-postgres`) on port 5433 via `docker compose up -d`.
+  - Installed Bun to `~/.bun/bin/bun`, ran `bun install`, and applied all database migrations cleanly (up to `0014_os_rascunho_e_chassi.sql`).
+  - Configured `apps/web/vite.config.ts` to port `5174` and `apps/web/.env` with `VITE_API_URL=http://localhost:3034`.
+  - Bootstrapped default admin credentials in `.env` (`admin@inspev.local` / `admin123456`).
+  - Started both API (`bun run api` on `http://localhost:3034`) and Web (`bun run web` on `http://localhost:5174`) as persistent background services.
+  - Verified endpoints: API health checks 200, Web loads 200, `/session/login` succeeds and yields token and RBAC permissions.
 
 ### 2026-11-20 — Claude Code
 - **Fixed a real bug**: the Postgres connection pool (`max: 10` in

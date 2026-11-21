@@ -19,6 +19,7 @@ import {
 import { useSession } from "@/lib/session";
 import { LanguageSwitcher } from "@/components/LanguageSwitcher";
 import { NotificationToggle } from "@/components/WorkOrderAlerts";
+import { ExperimentalBadge } from "@/components/ExperimentalBadge";
 import { cn } from "@/lib/utils";
 import type { Permission } from "@inspev/schema";
 
@@ -28,17 +29,18 @@ type NavItemDef = {
   key: string;
   icon: typeof LayoutDashboard;
   permission?: Permission;
+  experimental?: boolean;
 };
 
 const NAV_ITEMS: NavItemDef[] = [
   { to: "/", end: true, key: "nav.dashboard", icon: LayoutDashboard },
   { to: "/ordens-servico", key: "nav.workOrders", icon: ClipboardList, permission: "os.view" },
-  { to: "/agenda", key: "nav.agenda", icon: CalendarDays, permission: "os.view" },
+  { to: "/agenda", key: "nav.agenda", icon: CalendarDays, permission: "os.view", experimental: true },
   { to: "/checklists", key: "nav.checklists", icon: ListChecks, permission: "templates.view" },
-  { to: "/certificados", key: "nav.certificates", icon: Award, permission: "certificates.view" },
-  { to: "/nao-conformidades", key: "nav.nonconformities", icon: AlertTriangle, permission: "nonconformities.view" },
+  { to: "/certificados", key: "nav.certificates", icon: Award, permission: "certificates.view", experimental: true },
+  { to: "/nao-conformidades", key: "nav.nonconformities", icon: AlertTriangle, permission: "nonconformities.view", experimental: true },
   { to: "/inspetores", key: "nav.inspectors", icon: Users, permission: "inspectors.manage" },
-  { to: "/instrumentos", key: "nav.instruments", icon: Gauge, permission: "instruments.manage" },
+  { to: "/instrumentos", key: "nav.instruments", icon: Gauge, permission: "instruments.manage", experimental: true },
 ];
 
 const STORAGE_KEY = "inspev_sidebar_collapsed";
@@ -112,12 +114,15 @@ export function Sidebar({ mobileOpen = false, onMobileClose }: SidebarProps) {
         <ul className="space-y-0.5">
           {NAV_ITEMS.filter((item) => !item.permission || has(item.permission)).map((item) => {
             const label = t(item.key);
+            const itemTitle = (!isMobile && collapsed)
+              ? (item.experimental ? `${label} (${t("common.experimental")})` : label)
+              : undefined;
             return (
               <li key={item.to}>
                 <NavLink
                   to={item.to}
                   end={item.end}
-                  title={(!isMobile && collapsed) ? label : undefined}
+                  title={itemTitle}
                   onClick={isMobile ? onMobileClose : undefined}
                   className={({ isActive }) =>
                     cn(
@@ -129,8 +134,20 @@ export function Sidebar({ mobileOpen = false, onMobileClose }: SidebarProps) {
                     )
                   }
                 >
-                  <item.icon className="size-[18px] shrink-0" strokeWidth={2} />
-                  {(isMobile || !collapsed) && <span className="truncate">{label}</span>}
+                  <div className="relative flex shrink-0 items-center justify-center">
+                    <item.icon className="size-[18px]" strokeWidth={2} />
+                    {(!isMobile && collapsed && item.experimental) && (
+                      <ExperimentalBadge variant="dot" className="absolute -top-1 -right-1 ring-2 ring-sidebar" />
+                    )}
+                  </div>
+                  {(isMobile || !collapsed) && (
+                    <>
+                      <span className="truncate">{label}</span>
+                      {item.experimental && (
+                        <ExperimentalBadge size="xs" className="ml-auto shrink-0" />
+                      )}
+                    </>
+                  )}
                 </NavLink>
               </li>
             );
