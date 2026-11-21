@@ -74,7 +74,11 @@ export async function countActiveUsersWithPermission(
     from users u
     join roles r on r.id = u.role_id
     where u.is_active = true
-      and r.permissions @> ${JSON.stringify([permission])}::jsonb
+      -- permissions is stored as a JSON-encoded *string* by insertRole/updateRole
+      -- (Bun binds the stringified array as a jsonb string), so a plain @> on
+      -- the column never matched; unwrap the string form before testing.
+      and (case when jsonb_typeof(r.permissions) = 'string' then (r.permissions #>> '{}')::jsonb
+                else r.permissions end) ? ${permission}
       and (${opts.excludeUserId ?? null}::uuid is null or u.id != ${opts.excludeUserId ?? null}::uuid)
       and (${opts.excludeRoleId ?? null}::uuid is null or u.role_id != ${opts.excludeRoleId ?? null}::uuid)`;
   return row.count;
