@@ -44,6 +44,7 @@ import { useLiveUpdates } from "@/lib/live";
 import { fmtOsNumero, OS_STATUS_VARIANT } from "@/lib/utils";
 
 const ASSIGNABLE_STATUSES = new Set<OrdemServicoStatus>(["aberta", "atribuida"]);
+const CLAIMABLE_STATUSES = new Set<OrdemServicoStatus>(["aberta", "atribuida", "em_inspecao"]);
 const REPORT_STATUSES = new Set<OrdemServicoStatus>(["aprovada", "reprovada", "emitida", "entregue", "em_inspecao"]);
 
 export function OrdensServicoListPage() {
@@ -216,15 +217,18 @@ export function OrdensServicoListPage() {
 
                   {/* ACTION CONTROLS */}
                   <div className="flex items-center gap-0.5">
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      className="size-8"
-                      title={t("workOrders.qrCode")}
-                      onClick={() => setShowingQr(os)}
-                    >
-                      <QrCode className="size-4" />
-                    </Button>
+                    {/* The work-order QR is for claiming an order still open for inspection. */}
+                    {CLAIMABLE_STATUSES.has(os.status) && (
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="size-8"
+                        title={t("workOrders.qrCode")}
+                        onClick={() => setShowingQr(os)}
+                      >
+                        <QrCode className="size-4" />
+                      </Button>
+                    )}
                     {has("os.assign") && ASSIGNABLE_STATUSES.has(os.status) && (
                       <Button
                         variant="ghost"

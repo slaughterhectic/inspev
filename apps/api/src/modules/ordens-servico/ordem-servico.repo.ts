@@ -182,3 +182,34 @@ export async function setSchedule(id: string, agendadaPara: Date | null): Promis
     returning ${sql.unsafe(OS_COLUMNS)}`;
   return ordem ?? null;
 }
+
+/** Back to the unassigned queue: only an order not yet being inspected. */
+export async function unassignOrdem(id: string): Promise<OrdemServico | null> {
+  const sql = db();
+  const [ordem] = await sql`
+    update ordens_servico
+    set inspetor_id = null, status = 'aberta', updated_at = now()
+    where id = ${id} and status = 'atribuida'
+    returning ${sql.unsafe(OS_COLUMNS)}`;
+  return ordem ?? null;
+}
+
+/**
+ * Keeps status and assignment consistent after a plain edit: an open order
+ * that now has an inspector and a checklist is "atribuída" (that's what puts it
+ * on the inspector's phone queue), and an "atribuída" one whose inspector was
+ * cleared goes back to "aberta".
+ */
+export async function reconcileAssignmentStatus(id: string): Promise<OrdemServico | null> {
+  const sql = db();
+  const [ordem] = await sql`
+    update ordens_servico
+    set status = case
+          when status = 'aberta' and inspetor_id is not null and checklist_template_id is not null then 'atribuida'
+          when status = 'atribuida' and inspetor_id is null then 'aberta'
+          else status end,
+        updated_at = now()
+    where id = ${id}
+    returning ${sql.unsafe(OS_COLUMNS)}`;
+  return ordem ?? null;
+}

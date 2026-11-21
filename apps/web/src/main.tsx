@@ -1,6 +1,6 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
-import { createBrowserRouter, RouterProvider } from "react-router-dom";
+import { createBrowserRouter, RouterProvider, Navigate } from "react-router-dom";
 import "./index.css";
 import "@/lib/i18n";
 import { SessionProvider } from "@/lib/session";
@@ -9,7 +9,7 @@ import { RequireAuth, RoleAwareShell, HomeRoute } from "./App";
 import { RouteErrorBoundary } from "@/components/RouteErrorBoundary";
 import { LoginPage } from "./routes/LoginPage";
 import { OrdensServicoListPage } from "./routes/OrdensServicoListPage";
-import { AgendaPage } from "./routes/AgendaPage";
+import { SchedulePage } from "./routes/SchedulePage";
 import { OrdemServicoEditorPage } from "./routes/OrdemServicoEditorPage";
 import { ChecklistsListPage } from "./routes/ChecklistsListPage";
 import { ChecklistEditorPage } from "./routes/ChecklistEditorPage";
@@ -38,7 +38,8 @@ const router = createBrowserRouter([
           // Admin / back-office
           { path: "/", element: <HomeRoute /> },
           { path: "/ordens-servico", element: <OrdensServicoListPage /> },
-          { path: "/agenda", element: <AgendaPage /> },
+          { path: "/agenda", element: <SchedulePage /> },
+          { path: "/distribuicao", element: <Navigate to="/agenda?view=quadro" replace /> },
           { path: "/ordens-servico/nova", element: <OrdemServicoEditorPage mode="create" /> },
           { path: "/ordens-servico/:id", element: <OrdemServicoEditorPage mode="edit" /> },
           { path: "/ordens-servico/:id/laudo", element: <LaudoPage /> },

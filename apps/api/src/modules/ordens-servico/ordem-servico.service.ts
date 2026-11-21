@@ -102,6 +102,22 @@ export async function updateOrdem(id: string, input: UpdateOrdemServico): Promis
   }
   if (!updated) throw new NotFoundError("Ordem de serviço");
   await saveVehicleRegistration(id, input);
+  return (await repo.reconcileAssignmentStatus(id)) ?? updated;
+}
+
+/** Takes an assigned (not yet started) order off its inspector, back to the queue. */
+export async function unassignOrdem(id: string): Promise<OrdemServico> {
+  const ordem = await repo.findOrdem(id);
+  if (!ordem) throw new NotFoundError("Ordem de serviço");
+  if (ordem.status !== "atribuida") {
+    throw new ValidationError(
+      ordem.status === "em_inspecao"
+        ? "A inspeção já começou — não é possível retirar do inspetor."
+        : "Só ordens atribuídas podem voltar para a fila.",
+    );
+  }
+  const updated = await repo.unassignOrdem(id);
+  if (!updated) throw new ConflictError("A ordem mudou de estado — atualize a tela.");
   return updated;
 }
 
@@ -207,11 +223,28 @@ export async function auditOsChange(before: OsSnapshot | null, after: OsSnapshot
     }
   }
 
+  if (before?.inspetorId && !after.inspetorId) {
+    await recordOsEvent(after.id, "desatribuida", actor, { de: await inspectorName(before.inspetorId) });
+    pushToInspector(before.inspetorId, {
+      title: "OS retirada da sua fila",
+      body: label,
+      data: { ordemServicoId: after.id, kind: "unassigned" },
+    });
+  }
+
   if ((before?.inspetorId ?? null) !== (after.inspetorId ?? null) && after.inspetorId) {
     await recordOsEvent(after.id, before?.inspetorId ? "reatribuida" : "atribuida", actor, {
       de: await inspectorName(before?.inspetorId),
       para: await inspectorName(after.inspetorId),
     });
+    // The previous inspector loses it from their phone queue — tell them.
+    if (before?.inspetorId) {
+      pushToInspector(before.inspetorId, {
+        title: "OS transferida para outro inspetor",
+        body: label,
+        data: { ordemServicoId: after.id, kind: "reassigned_away" },
+      });
+    }
     if (after.status === "atribuida" || after.status === "em_inspecao") {
       pushToInspector(after.inspetorId, {
         title: "Nova ordem de serviço",

@@ -25,6 +25,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { cn, fmtOsNumero } from "@/lib/utils";
 import { Portal } from "@/components/ui/portal";
+import { ConfirmModal } from "@/components/ui/modal";
 import { UNASSIGNED, planMove } from "@/lib/agenda";
 
 /**
@@ -61,7 +62,7 @@ const STATUS_DOT: Record<string, string> = {
   rascunho: "bg-slate-600",
 };
 
-export function AgendaPage() {
+export function AgendaPage({ embedded = false }: { embedded?: boolean } = {}) {
   const { t, i18n } = useTranslation();
   const { has } = useSession();
   const { toast } = useToast();
@@ -74,6 +75,8 @@ export function AgendaPage() {
   // Optimistic overrides while a move is in flight.
   const [pending, setPending] = useState<Record<string, { agendadaPara: Date | null; inspetorId: string | null }>>({});
   const [dragging, setDragging] = useState<OrdemServicoSummary | null>(null);
+  const [confirm, setConfirm] = useState<{ title: string; description: string; danger: boolean; run: () => Promise<void> } | null>(null);
+  const [confirming, setConfirming] = useState(false);
   // The pointer-up that ends a drag also fires a click on the card — ignore it.
   const lastDrag = useRef(0);
   const open = (id: string) => {
@@ -128,11 +131,30 @@ export function AgendaPage() {
         return;
       }
       const target = plan.agendadaPara;
-      setPending((p) => ({ ...p, [os.id]: { agendadaPara: target, inspetorId: plan.inspetorId ?? os.inspetorId } }));
+      const whenLabel = target.toLocaleString(i18n.language, { weekday: "short", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+      const num = fmtOsNumero(os.numero);
+      const nameOf = (id: string | null | undefined) => (inspectorsQ.data ?? []).find((i) => i.id === id)?.name ?? "";
+      const reassign = !!plan.inspetorId;
+      setConfirm({
+        title: reassign ? t("agenda.confirm.reassignTitle", { os: num }) : t("agenda.confirm.rescheduleTitle", { os: num }),
+        description: reassign
+          ? os.inspetorId
+            ? t("agenda.confirm.reassignBody", { os: num, from: nameOf(os.inspetorId), to: nameOf(plan.inspetorId), when: whenLabel })
+            : t("agenda.confirm.assignBody", { os: num, to: nameOf(plan.inspetorId), when: whenLabel })
+          : t("agenda.confirm.rescheduleBody", { os: num, when: whenLabel, who: nameOf(os.inspetorId) || t("agenda.unassigned") }),
+        danger: reassign && !!os.inspetorId,
+        run: () => doMove(os, target, plan.inspetorId),
+      });
+    },
+    [ordens, t, toast, i18n.language, inspectorsQ.data],
+  );
+
+  const doMove = async (os: OrdemServicoSummary, target: Date, inspetorId?: string) => {
+      setPending((p) => ({ ...p, [os.id]: { agendadaPara: target, inspetorId: inspetorId ?? os.inspetorId } }));
       try {
         await rescheduleOrdem(os.id, {
           agendadaPara: target,
-          ...(plan.inspetorId ? { inspetorId: plan.inspetorId } : {}),
+          ...(inspetorId ? { inspetorId } : {}),
         });
         toast(
           t("agenda.moved", {
@@ -150,18 +172,16 @@ export function AgendaPage() {
           return rest;
         });
       }
-    },
-    [ordens, ordensQ, t, toast, i18n.language],
-  );
+  };
 
   const todayKey = dayKey(new Date());
   const rangeLabel = `${days[0]!.toLocaleDateString(i18n.language, { day: "2-digit", month: "short" })} – ${days[6]!.toLocaleDateString(i18n.language, { day: "2-digit", month: "short", year: "numeric" })}`;
 
   return (
-    <div className="animate-in space-y-5">
+    <div className={cn("space-y-5", !embedded && "animate-in")}>
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">{t("agenda.title")}</h1>
+          {!embedded && <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">{t("agenda.title")}</h1>}
           <p className="text-sm text-muted-foreground">{canMove ? t("agenda.subtitle") : t("agenda.subtitleReadOnly")}</p>
         </div>
         <div className="flex items-center gap-1.5">
@@ -253,6 +273,26 @@ export function AgendaPage() {
       </DndContext>
 
       {(ordensQ.loading && !ordensQ.data) && <div className="h-40 animate-pulse rounded-xl bg-muted/40" />}
+
+      <ConfirmModal
+        open={!!confirm}
+        title={confirm?.title ?? ""}
+        description={confirm?.description ?? ""}
+        confirmLabel={t("agenda.confirm.action")}
+        variant={confirm?.danger ? "danger" : "default"}
+        loading={confirming}
+        onCancel={() => setConfirm(null)}
+        onConfirm={async () => {
+          if (!confirm) return;
+          setConfirming(true);
+          try {
+            await confirm.run();
+          } finally {
+            setConfirming(false);
+            setConfirm(null);
+          }
+        }}
+      />
     </div>
   );
 }

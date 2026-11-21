@@ -12,6 +12,7 @@ import {
   ShieldX,
   UserCheck,
   UserCog,
+  UserMinus,
   type LucideIcon,
 } from "lucide-react";
 import { OS_EVENT_LABELS, type OsEvent, type OsEventAction } from "@inspev/schema";
@@ -28,6 +29,7 @@ const ICON: Record<OsEventAction, LucideIcon> = {
   reagendada: CalendarClock,
   atribuida: UserCheck,
   reatribuida: UserCog,
+  desatribuida: UserMinus,
   assumida: ScanLine,
   inspecao_enviada: ClipboardCheck,
   laudo_editado: FileText,
@@ -54,6 +56,8 @@ function describe(e: OsEvent): string | null {
       return d.de ? `${d.de} → ${d.para}` : `${d.para}`;
     case "atribuida":
       return d.para ? `${d.para}` : null;
+    case "desatribuida":
+      return d.de ? `${d.de}` : null;
     case "reatribuida":
       return `${d.de ?? "—"} → ${d.para ?? "—"}`;
     case "inspecao_enviada":

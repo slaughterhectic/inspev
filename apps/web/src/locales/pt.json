@@ -14,7 +14,8 @@
     "language": "Idioma",
     "home": "Início",
     "appSubtitle": "Inspeção Veicular",
-    "agenda": "Agenda"
+    "agenda": "Agendar e atribuir",
+    "board": "Distribuição"
   },
   "common": {
     "save": "Salvar",
@@ -673,7 +674,18 @@
   "schedule": {
     "title": "Agendada para",
     "in": "em {{span}}",
-    "overdue": "atrasada {{span}}"
+    "overdue": "atrasada {{span}}",
+    "pageTitle": "Agendar e atribuir",
+    "pageSubtitle": "Planeje o trabalho de campo: arraste ordens no calendário para reagendar, ou no quadro para distribuir entre os inspetores.",
+    "tabCalendar": "Calendário",
+    "tabBoard": "Quadro de distribuição",
+    "stat": {
+      "queue": "Na fila (sem inspetor)",
+      "assigned": "Atribuídas",
+      "inProgress": "Em inspeção",
+      "today": "Agendadas hoje",
+      "late": "Atrasadas"
+    }
   },
   "alerts": {
     "enable": "Ativar notificações",
@@ -697,7 +709,15 @@
     "needsChecklist": "Defina o checklist da OS antes de atribuir um inspetor.",
     "moved": "{{os}} reagendada para {{when}}",
     "dragHint": "arraste para reagendar ou reatribuir",
-    "locked": "concluída — não pode ser reagendada"
+    "locked": "concluída — não pode ser reagendada",
+    "confirm": {
+      "action": "Confirmar",
+      "rescheduleTitle": "Reagendar {{os}}?",
+      "rescheduleBody": "Nova data: {{when}} ({{who}}). O inspetor é avisado e os lembretes são refeitos.",
+      "reassignTitle": "Reagendar e transferir {{os}}?",
+      "reassignBody": "{{os}} sai de {{from}} e vai para {{to}}, em {{when}}. {{from}} deixa de ver a OS no aplicativo e é avisado. Se ele já começou a preencher no celular, o envio será recusado.",
+      "assignBody": "{{os}} será atribuída a {{to}} para {{when}} e aparece no aplicativo dele imediatamente."
+    }
   },
   "audit": {
     "title": "Histórico (auditoria)",
@@ -707,6 +727,45 @@
       "usuario": "Usuário",
       "inspetor": "Inspetor",
       "sistema": "Sistema"
+    }
+  },
+  "board": {
+    "title": "Distribuição de ordens",
+    "subtitle": "Arraste uma OS da fila para a coluna de um inspetor para atribuir; entre colunas para reatribuir; de volta à fila para retirar.",
+    "subtitleReadOnly": "Fila de OS e carga de cada inspetor.",
+    "search": "Buscar placa, cliente, OS…",
+    "queue": "Fila — não atribuídas",
+    "queueHint": "arraste para um inspetor",
+    "queueEmpty": "Nenhuma OS aguardando atribuição.",
+    "laneEmpty": "Solte uma OS aqui para atribuir.",
+    "paired": "App pareado",
+    "notPaired": "Sem app",
+    "today_one": "{{count}} hoje",
+    "today_other": "{{count}} hoje",
+    "inProgress_one": "{{count}} em inspeção",
+    "inProgress_other": "{{count}} em inspeção",
+    "noChecklist": "Sem checklist definido",
+    "assigned": "{{os}} atribuída a {{name}}",
+    "unassigned": "{{os}} voltou para a fila",
+    "pickTitle": "Escolha o checklist",
+    "pickBody": "A {{os}} ainda não tem checklist. Escolha qual {{name}} vai preencher:",
+    "pickPlaceholder": "Selecione o checklist…",
+    "pickConfirm": "Atribuir",
+    "err": {
+      "started": "A inspeção já começou — essa OS não pode mudar de inspetor.",
+      "draft": "OS em rascunho: complete a documentação antes de atribuir.",
+      "finished": "OS concluída — não pode ser movida."
+    },
+    "confirm": {
+      "assignTitle": "Atribuir {{os}}?",
+      "assignBody": "{{os}} vai para a fila de {{to}} e aparece no aplicativo dele imediatamente (com notificação).",
+      "assignAction": "Atribuir a {{to}}",
+      "reassignTitle": "Transferir {{os}} para outro inspetor?",
+      "reassignBody": "{{os}} sai da fila de {{from}} e vai para {{to}}. {{from}} deixa de ver a OS no aplicativo e é avisado. Atenção: se {{from}} já começou a preencher esta inspeção no celular, o envio dele será recusado.",
+      "reassignAction": "Transferir para {{to}}",
+      "unassignTitle": "Retirar {{os}} de {{from}}?",
+      "unassignBody": "{{os}} volta para a fila sem inspetor e sai do aplicativo de {{from}}, que é avisado. Se ele já começou a preencher no celular, o envio será recusado.",
+      "unassignAction": "Retirar e voltar para a fila"
     }
   }
 }

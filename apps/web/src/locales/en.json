@@ -14,7 +14,8 @@
     "language": "Language",
     "home": "Home",
     "appSubtitle": "Vehicle Inspection",
-    "agenda": "Schedule"
+    "agenda": "Schedule & assign",
+    "board": "Distribution"
   },
   "common": {
     "save": "Save",
@@ -673,7 +674,18 @@
   "schedule": {
     "title": "Scheduled for",
     "in": "in {{span}}",
-    "overdue": "{{span}} late"
+    "overdue": "{{span}} late",
+    "pageTitle": "Schedule & assign",
+    "pageSubtitle": "Plan field work: drag orders on the calendar to reschedule, or on the board to distribute them among inspectors.",
+    "tabCalendar": "Calendar",
+    "tabBoard": "Distribution board",
+    "stat": {
+      "queue": "In queue (no inspector)",
+      "assigned": "Assigned",
+      "inProgress": "In progress",
+      "today": "Scheduled today",
+      "late": "Late"
+    }
   },
   "alerts": {
     "enable": "Enable notifications",
@@ -697,7 +709,15 @@
     "needsChecklist": "Set the work order's checklist before assigning an inspector.",
     "moved": "{{os}} rescheduled to {{when}}",
     "dragHint": "drag to reschedule or reassign",
-    "locked": "finished — can't be rescheduled"
+    "locked": "finished — can't be rescheduled",
+    "confirm": {
+      "action": "Confirm",
+      "rescheduleTitle": "Reschedule {{os}}?",
+      "rescheduleBody": "New date: {{when}} ({{who}}). The inspector is notified and reminders are rebuilt.",
+      "reassignTitle": "Reschedule and move {{os}}?",
+      "reassignBody": "{{os}} leaves {{from}} and goes to {{to}}, on {{when}}. {{from}} no longer sees it in the app and is notified. If they already started filling it on the phone, their submission will be rejected.",
+      "assignBody": "{{os}} will be assigned to {{to}} for {{when}} and shows up on their app right away."
+    }
   },
   "audit": {
     "title": "History (audit trail)",
@@ -707,6 +727,45 @@
       "usuario": "User",
       "inspetor": "Inspector",
       "sistema": "System"
+    }
+  },
+  "board": {
+    "title": "Work order distribution",
+    "subtitle": "Drag an order from the queue into an inspector's column to assign it; between columns to reassign; back to the queue to unassign.",
+    "subtitleReadOnly": "Order queue and each inspector's workload.",
+    "search": "Search plate, client, order…",
+    "queue": "Queue — unassigned",
+    "queueHint": "drag onto an inspector",
+    "queueEmpty": "No orders waiting for assignment.",
+    "laneEmpty": "Drop an order here to assign it.",
+    "paired": "App paired",
+    "notPaired": "No app",
+    "today_one": "{{count}} today",
+    "today_other": "{{count}} today",
+    "inProgress_one": "{{count}} in progress",
+    "inProgress_other": "{{count}} in progress",
+    "noChecklist": "No checklist set",
+    "assigned": "{{os}} assigned to {{name}}",
+    "unassigned": "{{os}} back in the queue",
+    "pickTitle": "Choose the checklist",
+    "pickBody": "{{os}} has no checklist yet. Choose which one {{name}} will fill:",
+    "pickPlaceholder": "Select a checklist…",
+    "pickConfirm": "Assign",
+    "err": {
+      "started": "The inspection has started — this order can't change inspector.",
+      "draft": "Draft order: complete the paperwork before assigning.",
+      "finished": "Finished order — can't be moved."
+    },
+    "confirm": {
+      "assignTitle": "Assign {{os}}?",
+      "assignBody": "{{os}} goes to {{to}}'s queue and shows up on their app right away (with a notification).",
+      "assignAction": "Assign to {{to}}",
+      "reassignTitle": "Move {{os}} to another inspector?",
+      "reassignBody": "{{os}} leaves {{from}}'s queue and goes to {{to}}. {{from}} no longer sees it in the app and is notified. Note: if {{from}} has already started filling this inspection on the phone, their submission will be rejected.",
+      "reassignAction": "Move to {{to}}",
+      "unassignTitle": "Take {{os}} away from {{from}}?",
+      "unassignBody": "{{os}} goes back to the unassigned queue and leaves {{from}}'s app (they're notified). If they already started filling it on the phone, their submission will be rejected.",
+      "unassignAction": "Remove and send back to queue"
     }
   }
 }

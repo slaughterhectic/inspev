@@ -309,6 +309,10 @@ export async function listOsEvents(id: string) {
   const res = await client["ordens-servico"][":id"].events.$get({ param: { id } });
   return unwrap(res, z.array(OsEvent));
 }
+export async function unassignOrdem(id: string) {
+  const res = await client["ordens-servico"][":id"].unassign.$post({ param: { id } });
+  return unwrap(res, OrdemServico);
+}
 export async function rescheduleOrdem(id: string, input: { agendadaPara: Date | null; inspetorId?: string }) {
   const res = await client["ordens-servico"][":id"].reschedule.$post({ param: { id }, json: input });
   return unwrap(res, OrdemServico);

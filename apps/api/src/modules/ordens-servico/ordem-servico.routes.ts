@@ -75,6 +75,18 @@ export const ordemServicoRoutes = new Hono()
       return c.json(assigned);
     },
   )
+  .post(
+    "/:id/unassign",
+    requireSession,
+    requirePermission("os.assign"),
+    zValidator("param", idParam),
+    async (c) => {
+      const before = await service.getOrdem(c.req.valid("param").id);
+      const updated = await service.unassignOrdem(c.req.valid("param").id);
+      await service.auditOsChange(before, updated, await actorFrom(c));
+      return c.json(updated);
+    },
+  )
   .get("/:id/events", requireSession, requirePermission("os.view"), zValidator("param", idParam), async (c) => {
     return c.json(await listOsEvents(c.req.valid("param").id));
   })
