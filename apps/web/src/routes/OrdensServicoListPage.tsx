@@ -38,6 +38,7 @@ import { Badge } from "@/components/ui/badge";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import { Portal } from "@/components/ui/portal";
+import { useLiveUpdates } from "@/lib/live";
 import { fmtOsNumero, OS_STATUS_VARIANT } from "@/lib/utils";
 
 const ASSIGNABLE_STATUSES = new Set<OrdemServicoStatus>(["aberta", "atribuida"]);
@@ -55,13 +56,8 @@ export function OrdensServicoListPage() {
   const [assigning, setAssigning] = useState<OrdemServicoSummary | null>(null);
   const [showingQr, setShowingQr] = useState<OrdemServicoSummary | null>(null);
 
-  // Real-time live polling: poll every 3.5 seconds so mobile submissions reflect immediately
-  useEffect(() => {
-    const timer = setInterval(() => {
-      void reload();
-    }, 3500);
-    return () => clearInterval(timer);
-  }, [reload]);
+  // Server push (SSE): refetch the instant an OS or inspection changes anywhere.
+  useLiveUpdates(reload, ["ordens-servico", "responses", "laudos", "certificates"]);
 
   if (!has("os.view")) {
     return <p className="text-sm text-muted-foreground">{t("common.error")}: {t("common.noPermission")}</p>;

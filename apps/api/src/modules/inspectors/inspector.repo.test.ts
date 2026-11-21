@@ -7,6 +7,7 @@ test("inspector row shape conforms to Inspector schema", () => {
     name: "Maria Souza",
     cpf: "52998224725",
     email: "maria.souza@example.com",
+    isResponsavelTecnico: false,
     createdAt: new Date(),
     updatedAt: new Date(),
   };
@@ -19,6 +20,7 @@ test("read row carries derived access state", () => {
     name: "João da Silva",
     cpf: "52998224725",
     email: null,
+    isResponsavelTecnico: true,
     createdAt: new Date(),
     updatedAt: new Date(),
     accessStatus: "active",

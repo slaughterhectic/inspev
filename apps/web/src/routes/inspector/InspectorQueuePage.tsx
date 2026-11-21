@@ -5,11 +5,13 @@ import { listAssignedOrdens } from "@/lib/api";
 import { useAsync } from "@/hooks/useAsync";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { useLiveUpdates } from "@/lib/live";
 
 export function InspectorQueuePage() {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const { data, loading, error, reload } = useAsync(listAssignedOrdens, []);
+  useLiveUpdates(reload, ["ordens-servico", "responses"]);
 
   return (
     <div className="animate-in space-y-6 pb-8">

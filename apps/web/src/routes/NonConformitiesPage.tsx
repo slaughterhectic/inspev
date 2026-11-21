@@ -13,6 +13,7 @@ import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { Portal } from "@/components/ui/portal";
 import { fmtOsNumero } from "@/lib/utils";
+import { useLiveUpdates } from "@/lib/live";
 
 const STATUS_VARIANT: Record<NonConformityStatus, "danger" | "success" | "warning"> = {
   aberta: "danger",
@@ -25,6 +26,7 @@ export function NonConformitiesPage() {
   const { t } = useTranslation();
   const { has } = useSession();
   const { data, loading, error, reload } = useAsync(listNonConformities, []);
+  useLiveUpdates(reload, ["nonconformities", "responses"]);
   const [filter, setFilter] = useState<NonConformityStatus | "">("");
   const [resolving, setResolving] = useState<NonConformitySummary | null>(null);
 

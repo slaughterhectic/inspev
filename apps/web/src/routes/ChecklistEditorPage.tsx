@@ -43,6 +43,7 @@ interface QuestionDraft {
   key: string;
   kind: QuestionKind;
   text: string;
+  itemCode: string;
   photoSlots: string[];
   groupKey: string;
   rowLabel: string;
@@ -67,6 +68,7 @@ const emptyQuestion = (): QuestionDraft => ({
   key: crypto.randomUUID(),
   kind: "conformidade",
   text: "",
+  itemCode: "",
   photoSlots: [],
   groupKey: "",
   rowLabel: "",
@@ -90,6 +92,7 @@ const emptyStage = (name: string): StageDraft => ({
 type QuestionLike = {
   kind: QuestionKind;
   text: string;
+  itemCode?: string | null;
   photoSlots: string[];
   groupKey: string | null;
   rowLabel: string | null;
@@ -108,6 +111,7 @@ function questionLikeToDraft(q: QuestionLike): QuestionDraft {
     key: crypto.randomUUID(),
     kind: q.kind,
     text: q.text,
+    itemCode: q.itemCode ?? "",
     photoSlots: q.photoSlots,
     groupKey: q.groupKey ?? "",
     rowLabel: q.rowLabel ?? "",
@@ -153,6 +157,7 @@ function parseLimit(s: string): number | null {
 function draftToNewQuestion(q: QuestionDraft) {
   const base = {
     text: q.text.trim(),
+    itemCode: q.itemCode.trim() || null,
     photoSlots: q.photoSlots,
     groupKey: q.groupKey.trim() || null,
     rowLabel: q.rowLabel.trim() || null,
@@ -654,9 +659,15 @@ function QuestionEditor({
 
   return (
     <div className="flex items-start gap-2.5 sm:gap-3">
-      <div className="mt-2 flex size-6 shrink-0 items-center justify-center rounded-full bg-secondary text-xs font-semibold text-secondary-foreground">
-        {qi + 1}
-      </div>
+      <input
+        value={q.itemCode}
+        onChange={(e) => onChange({ itemCode: e.target.value })}
+        placeholder={String(qi + 1).padStart(2, "0")}
+        maxLength={20}
+        title={t("checklistEditor.itemCodeHint")}
+        aria-label={t("checklistEditor.itemCodeHint")}
+        className="mt-1.5 h-7 w-16 shrink-0 rounded-md border border-border bg-secondary px-1.5 text-center font-mono text-xs font-semibold text-secondary-foreground placeholder:text-muted-foreground/70 focus:border-primary focus:outline-none"
+      />
       <div className="min-w-0 flex-1 space-y-2">
         <div className="space-y-1.5">
           <Input

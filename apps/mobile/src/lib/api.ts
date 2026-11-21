@@ -51,7 +51,7 @@ function authContext(): { url: string; token: string } {
   return { url: session.apiUrl, token: session.token };
 }
 
-async function request<T>(path: string, schema: z.ZodType<T>, init?: RequestInit): Promise<T> {
+async function request<S extends z.ZodTypeAny>(path: string, schema: S, init?: RequestInit): Promise<z.output<S>> {
   const { url, token } = authContext();
   let res: Response;
   try {

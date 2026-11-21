@@ -11,6 +11,7 @@ test("findResponse row shape conforms to ChecklistResponse schema", () => {
     vehicleChassis: null,
     status: "completed",
     inspectorId: "00000000-0000-0000-0000-000000000020",
+    supersedesResponseId: null,
     startedAt: new Date(),
     completedAt: new Date(),
     createdAt: new Date(),
@@ -21,8 +22,9 @@ test("findResponse row shape conforms to ChecklistResponse schema", () => {
         questionId: "00000000-0000-0000-0000-000000000002",
         value: "nao_conforme",
         numberValue: null,
+        textValue: null,
         note: "Pneu careca",
-        photoPath: "00000000-0000-0000-0000-000000000010/00000000-0000-0000-0000-000000000002",
+        photos: [{ slot: "Visão geral", photoPath: "00000000-0000-0000-0000-000000000010/00000000-0000-0000-0000-000000000002/0.jpg" }],
       },
       {
         id: "00000000-0000-0000-0000-000000000012",
@@ -30,8 +32,9 @@ test("findResponse row shape conforms to ChecklistResponse schema", () => {
         questionId: "00000000-0000-0000-0000-000000000003",
         value: "conforme",
         numberValue: "3.4", // numeric column comes back as string; schema coerces
+        textValue: null,
         note: null,
-        photoPath: null,
+        photos: [],
       },
     ],
   };

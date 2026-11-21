@@ -19,6 +19,21 @@ export const checklistRoutes = new Hono()
   .get("/", readAuth, async (c) => {
     return c.json(await service.listTemplates());
   })
+  .get("/library", requireSession, requirePermission("templates.view"), async (c) => {
+    return c.json(await service.listLibrary());
+  })
+  .post("/library/import-all", requireSession, requirePermission("templates.edit"), async (c) => {
+    return c.json(await service.importAllFromLibrary());
+  })
+  .post(
+    "/library/:key/import",
+    requireSession,
+    requirePermission("templates.edit"),
+    zValidator("param", z.object({ key: z.string().min(1).max(80) })),
+    async (c) => {
+      return c.json(await service.importFromLibrary(c.req.valid("param").key), 201);
+    },
+  )
   .post(
     "/",
     requireSession,

@@ -10,11 +10,13 @@ import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { PdfLinkButton } from "@/components/PdfLinkButton";
 import { fmtOsNumero } from "@/lib/utils";
+import { useLiveUpdates } from "@/lib/live";
 
 export function CertificatesPage() {
   const { t } = useTranslation();
   const { has } = useSession();
   const { data, loading, error, reload } = useAsync(listCertificates, []);
+  useLiveUpdates(reload, ["certificates"]);
 
   if (!has("certificates.view")) return <p className="text-sm text-muted-foreground">{t("common.noPermission")}</p>;
 

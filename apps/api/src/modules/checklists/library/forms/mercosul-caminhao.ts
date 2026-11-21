@@ -1,0 +1,243 @@
+import { conf, num, stage, table, template, text } from "../dsl";
+
+/** Formulário Técnico 01.1 rev. 05 — Mercosul: carga, tração e ônibus (Portaria 967/2022). */
+export default template({
+  key: "mercosul-caminhao",
+  family: "Mercosul",
+  name: "Inspeção Mercosul — Caminhão, Trator e Ônibus",
+  sourceForm: "Formulário Técnico 01.1 Mercosul rev. 05",
+  serviceType: "mercosul",
+  description:
+    "Lista de inspeção para veículos de carga, tração e ônibus destinados ao transporte rodoviário Mercosul " +
+    "(em conformidade com a Portaria nº 967, de 25 de julho de 2022). " +
+    "Legenda: A = Aprovado · R = Reprovado · NA = Não aplicável.",
+  stages: [
+    stage(
+      "01. Identificação e condições externas do veículo",
+      text("01.01 Quantidade de eixos e rodas"),
+      conf("01.02 Placa", { photos: ["Placa"] }),
+      conf("01.03 Chassi", { photos: ["Chassi"] }),
+      text("01.04 Alteração não autorizada"),
+      conf("Identificação do veículo: chassi legível"),
+      conf("Número VIN / documentos do veículo"),
+    ),
+    stage(
+      "02. Equipamentos obrigatórios e proibidos",
+      conf("02.01 Para-choques"),
+      conf("02.02 Protetor lateral"),
+      conf("02.03 Espelhos retrovisores"),
+      conf("02.04 Limpador e lavador de para-brisa (conservação) — EIME PI022"),
+      conf("02.05 Para-sol"),
+      conf("02.06 Velocímetro"),
+      conf("02.07 Buzina"),
+      conf("02.08 Cintos de segurança"),
+      conf("02.09 Extintor de incêndio"),
+      conf("02.10 Triângulo de segurança"),
+      conf("02.11 Ferramentas"),
+      conf("02.12 Estepe (conjunto pneu/roda sobressalente)"),
+      conf("02.13 Protetor de rodas traseiras (quando aplicável)"),
+      conf("02.14 Tacógrafo (quando aplicável)"),
+      conf("02.15 Cinta de segurança da árvore de transmissão (quando aplicável)"),
+      conf("02.16 Encosto de cabeça (a partir de 01/01/1999)"),
+      conf("02.17 Luzes intermitentes de teto (giroflex) (quando aplicável)"),
+      conf("02.18 Fixação do tanque suplementar (quando aplicável)"),
+      conf("02.19 Existência de modificação não constante no CRLV"),
+      conf("02.20 Farol traseiro"),
+    ),
+    stage(
+      "03. Sistema e componentes complementares",
+      conf("03.01 Portas, tampas e janelas"),
+      conf("03.02 Bancos (assentos)"),
+      conf("03.03 Sistema de alimentação de combustível"),
+      conf("03.04 Sistema de exaustão de gases"),
+      conf("03.05 Sistema de engate do veículo trator (quando aplicável)"),
+      conf("03.06 Painel de instrumentos"),
+      conf("03.07 Instalação elétrica e bateria"),
+      conf("03.08 Chassi / monobloco"),
+      conf("03.09 Para-lamas (quando aplicável)"),
+      num("03.10 Altura do para-barro (quando aplicável)", {
+        unit: "mm", decimals: 0, code: "dimensao.para_barro",
+      }),
+      conf("03.11 Sistema de arrefecimento"),
+      conf("03.12 Sistema de transmissão"),
+      conf("03.13 Carroceria basculante (quando aplicável)"),
+      conf("03.14 Carroceria"),
+      conf("03.15 Engate entre o veículo trator e o reboque/semirreboque"),
+      conf("03.16 Estribos e corrimãos exteriores"),
+      conf("03.17 Corredores e pisos"),
+      conf("03.18 Banheiros"),
+      conf("03.19 Desembaçador de para-brisa"),
+      conf("03.20 Cama beliche"),
+    ),
+    stage(
+      "04. Sistema de sinalização",
+      conf("04.01 Lanternas indicadoras de direção"),
+      conf("04.02 Lanternas de posição"),
+      conf("04.03 Lanternas de freio / elevadas"),
+      conf("04.04 Lanternas de marcha à ré (quando obrigatório)"),
+      conf("04.05 Lanternas delimitadoras e lanternas laterais"),
+      conf("04.06 Luzes intermitentes de advertência"),
+      conf("04.07 Faixas refletivas (cobertura lateral e traseira)"),
+      conf("04.08 Faixa refletiva do para-choque (quando obrigatória)"),
+    ),
+    stage(
+      "05. Sistema de iluminação",
+      conf("05.01 Faróis principais / inspeção visual"),
+      conf("05.02 Luzes do painel"),
+      num("05.03 Regloscópio — valor", {
+        unit: "lux", decimals: 2, instrument: "PI066", code: "iluminacao.intensidade",
+      }),
+      conf("05.04 Faróis de neblina (uso facultativo)"),
+      conf("05.05 Lanterna de iluminação da placa traseira"),
+      conf("05.06 Alinhamento horizontal/vertical dos faróis"),
+    ),
+    stage(
+      "06. Sistema de freios",
+      conf("06.01 Reservatório do líquido de freio (quando aplicável)"),
+      conf("06.02 Circuito de freio (tubulações/conexões, etc.)"),
+      conf("06.03 Inspeção visual — comando / servofreio hidráulico"),
+      conf("06.04 Discos, tambores e outros"),
+      conf("06.05 Manômetro(s) / válvula(s) (funcionamento)"),
+      conf("06.06 Estanqueidade do sistema de ar/vácuo/líquido"),
+      num("06.07 Desequilíbrio freios de serviço — eixo 1 (≤ 20%)", {
+        unit: "%", decimals: 0, max: 20, instrument: "PI039", code: "freio.deseq_eixo1",
+      }),
+      num("06.08 Desequilíbrio freios de serviço — eixo 2 (≤ 20%)", {
+        unit: "%", decimals: 0, max: 20, instrument: "PI039", code: "freio.deseq_eixo2",
+      }),
+      num("06.09 Desequilíbrio freios de serviço — eixo 3 (≤ 20%)", {
+        unit: "%", decimals: 0, max: 20, instrument: "PI039", code: "freio.deseq_eixo3",
+      }),
+      num("06.10 Desequilíbrio freios de serviço — eixo 4 (≤ 20%)", {
+        unit: "%", decimals: 0, max: 20, instrument: "PI039", code: "freio.deseq_eixo4",
+      }),
+      num("06.11 Inspeção mecanizada do freio de estacionamento (eficiência ≥ 18%)", {
+        unit: "%", decimals: 0, min: 18, instrument: "PI039", code: "freio.estacionamento",
+      }),
+    ),
+    stage(
+      "07. Conjunto motor/caixa de mudança",
+      conf("07.01 Ancoragem"),
+      conf("07.02 Proteção do motor"),
+    ),
+    stage(
+      "08. Pedal de freio e embreagem",
+      conf("07.03 Funcionamento irregular (rejeitado)"),
+      conf("07.04 Operacionalidade"),
+    ),
+    stage(
+      "09. Eixos e sistema de suspensão",
+      conf("09.01 Eixos / mecanismo de elevação de eixo"),
+      conf("09.02 Elementos elásticos (molas)"),
+      conf("09.03 Elementos absorvedores de energia (amortecedores)"),
+      conf("09.04 Elementos estruturais (braços, suportes…)"),
+      conf("09.05 Elementos de articulação"),
+      conf("09.06 Elementos de regulagem (excêntricos etc.)"),
+      conf("09.07 Elementos limitadores (batentes)"),
+      conf("09.08 Elementos de fixação (grampos, parafusos)"),
+      conf("09.09 Elementos complementares (estabilizadores)"),
+      conf("09.10 Suspensão pneumática (quando aplicável)"),
+    ),
+    stage(
+      "10. Sistema de direção",
+      num("10.01 Alinhamento (≤ ±7 m/km)", {
+        unit: "m/km", decimals: 1, min: -7, max: 7, instrument: "PI063", code: "direcao.alinhamento",
+      }),
+      conf("10.02 Mecanismo, barras, braços e articulações (PI024)"),
+      conf("10.03 Volante e coluna"),
+      conf("10.04 Inspeção de funcionamento do sistema"),
+      conf("10.05 Setor de direção hidráulica (quando aplicável)"),
+      conf("10.06 Amortecedor de direção (quando aplicável)"),
+    ),
+    stage(
+      "11. Pneus",
+      conf("11.01 Estado geral das rodas/aros"),
+      conf("11.02 Simetria de pneus e rodas"),
+      conf("11.03 Estado geral dos pneus"),
+    ),
+    stage(
+      "12. Quinta-roda",
+      conf("12.01 Fixação e integridade (quando aplicável)"),
+      conf("12.02 Integridade dos apoios (quando aplicável)"),
+      conf("12.03 Funcionamento mecânico do engate (quando aplicável)"),
+    ),
+    stage(
+      "13. Instalação elétrica",
+      conf("13.01 Chave geral (quando aplicável)"),
+      conf("13.02 Blindagem e funcionamento da chave geral (quando aplicável)"),
+      conf("13.03 Estado da fiação elétrica"),
+    ),
+    stage(
+      "14. Emissão de gases e ruídos",
+      num("14.01 Emissões de ruído — decibelímetro", {
+        unit: "dB(A)", decimals: 1, instrument: "PI023", code: "emissao.ruido",
+      }),
+      conf("14.02 Opacidade — opacímetro (PI058)"),
+      conf("14.03 Funcionamento irregular (rejeitado)"),
+    ),
+    stage(
+      "15. Para-choque e protetor lateral para veículos de carga",
+      num("15.01 Altura do para-choque", {
+        unit: "mm", decimals: 0, instrument: "PI060", code: "parachoque.altura",
+      }),
+      num("15.01 Comprimento do para-choque", {
+        unit: "mm", decimals: 0, instrument: "PI060", code: "parachoque.comprimento",
+      }),
+      num("15.01 Largura do para-choque", {
+        unit: "mm", decimals: 0, instrument: "PI060", code: "parachoque.largura",
+      }),
+      num("15.01 Recuo do para-choque", {
+        unit: "mm", decimals: 0, instrument: "PI060", code: "parachoque.recuo",
+      }),
+      num("15.02 Altura do protetor lateral", {
+        unit: "mm", decimals: 0, instrument: "PI060", code: "protetor_lateral.altura",
+      }),
+      num("15.02 Perfil da barra", {
+        unit: "mm", decimals: 0, instrument: "PI060", code: "protetor_lateral.perfil_barra",
+      }),
+      num("15.02 Distância entre barras", {
+        unit: "mm", decimals: 0, instrument: "PI060", code: "protetor_lateral.entre_barras",
+      }),
+      num("15.02 Distância até os pneus", {
+        unit: "mm", decimals: 0, instrument: "PI060", code: "protetor_lateral.dist_pneus",
+      }),
+      num("15.02 Distância até a carroceria", {
+        unit: "mm", decimals: 0, instrument: "PI060", code: "protetor_lateral.dist_carroceria",
+      }),
+    ),
+    stage(
+      "16. Pneus",
+      table({
+        title: "Tipo de pneu",
+        rows: ["1º eixo", "2º eixo", "3º eixo", "4º eixo", "Estepe"],
+        cols: ["Tipo"],
+        kind: "conformidade",
+        cell: "Tipo de pneu — {row}",
+      }),
+      table({
+        title: "Menor profundidade do sulco (mm)",
+        rows: ["1º eixo", "2º eixo", "3º eixo", "4º eixo", "Estepe"],
+        cols: ["Esquerdo externo", "Esquerdo interno", "Direito externo", "Direito interno"],
+        kind: "numerico",
+        unit: "mm",
+        decimals: 1,
+        min: 1.6,
+        cell: "Sulco — {row} {col}",
+        code: "pneu.sulco.{row}.{col}",
+      }),
+    ),
+    stage(
+      "17. Dimensões",
+      num("Comprimento", { unit: "mm", decimals: 0, instrument: "PI077", code: "dimensao.comprimento" }),
+      num("Altura", { unit: "mm", decimals: 0, instrument: "PI077", code: "dimensao.altura" }),
+      num("Largura", { unit: "mm", decimals: 0, instrument: "PI077", code: "dimensao.largura" }),
+      num("Distância entre eixos", { unit: "mm", decimals: 0, instrument: "PI077", code: "dimensao.entre_eixos" }),
+      num("Distância da articulação", { unit: "mm", decimals: 0, instrument: "PI077", code: "dimensao.articulacao" }),
+    ),
+    stage(
+      "18. Opacidade",
+      num("Valor limite", { unit: "m⁻¹", decimals: 2, code: "emissao.opacidade_limite" }),
+      num("Valor médio", { unit: "m⁻¹", decimals: 2, instrument: "PI058", code: "emissao.opacidade" }),
+    ),
+  ],
+});

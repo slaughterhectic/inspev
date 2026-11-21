@@ -11,6 +11,9 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { ChecklistLibrary } from "@/components/ChecklistLibrary";
+import { BookOpen } from "lucide-react";
 
 export function ChecklistsListPage() {
   const { t } = useTranslation();
@@ -51,6 +54,21 @@ export function ChecklistsListPage() {
         )}
       </div>
 
+      <Tabs defaultValue="mine">
+        <TabsList>
+          <TabsTrigger value="mine">
+            <ListChecks className="size-4" />
+            {t("library.myChecklists")}
+          </TabsTrigger>
+          <TabsTrigger value="library">
+            <BookOpen className="size-4" />
+            {t("library.tab")}
+          </TabsTrigger>
+        </TabsList>
+        <TabsContent value="library">
+          <ChecklistLibrary canEdit={has("templates.edit")} onImported={() => void reload()} />
+        </TabsContent>
+        <TabsContent value="mine" className="space-y-3">
       {loading && !data && (
         <div className="space-y-3">
           {[0, 1, 2].map((i) => (
@@ -155,6 +173,9 @@ export function ChecklistsListPage() {
           ))}
         </div>
       )}
+
+        </TabsContent>
+      </Tabs>
 
       <ConfirmModal
         open={!!deletingItem}

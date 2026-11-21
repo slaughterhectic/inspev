@@ -5,6 +5,7 @@ import {
   Certificate,
   CertificateSummary,
   ChecklistResponse,
+  ChecklistLibraryEntry,
   ChecklistResponseSummary,
   ChecklistTemplate,
   ChecklistTemplateSummary,
@@ -234,6 +235,18 @@ export async function createChecklist(input: NewChecklistTemplate) {
 export async function updateChecklist(id: string, input: UpdateChecklistTemplate) {
   const res = await client.checklists[":id"].$put({ param: { id }, json: input });
   return unwrap(res, ChecklistTemplate);
+}
+export async function listChecklistLibrary() {
+  const res = await client.checklists.library.$get();
+  return unwrap(res, z.array(ChecklistLibraryEntry));
+}
+export async function importLibraryTemplate(key: string) {
+  const res = await client.checklists.library[":key"].import.$post({ param: { key } });
+  return unwrap(res, ChecklistTemplate);
+}
+export async function importAllLibraryTemplates() {
+  const res = await client.checklists.library["import-all"].$post();
+  return unwrap(res, z.object({ created: z.number() }));
 }
 export async function deleteChecklist(id: string) {
   const res = await client.checklists[":id"].$delete({ param: { id } });

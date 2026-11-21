@@ -48,7 +48,8 @@ const QUESTION_COLUMNS = `
   min,
   max,
   code,
-  instrument_code as "instrumentCode"`;
+  instrument_code as "instrumentCode",
+  item_code       as "itemCode"`;
 
 const STAGE_COLUMNS = `
   id,
@@ -114,12 +115,12 @@ async function insertStages(
       const [row] = await tx`
         insert into questions
           (template_id, stage_id, position, text, photo_slots, group_key, row_label, column_label,
-           kind, unit, decimals, min, max, code, instrument_code)
+           kind, unit, decimals, min, max, code, instrument_code, item_code)
         values
           (${templateId}, ${stageRow.id}, ${position}, ${q.text}, ${JSON.stringify(q.photoSlots)}::jsonb,
            ${q.groupKey}, ${q.rowLabel}, ${q.columnLabel}, ${q.kind},
            ${num?.unit ?? null}, ${num?.decimals ?? null}, ${num?.min ?? null}, ${num?.max ?? null},
-           ${num?.code ?? null}, ${num?.instrumentCode ?? null})
+           ${num?.code ?? null}, ${num?.instrumentCode ?? null}, ${q.itemCode ?? null})
         returning ${tx.unsafe(QUESTION_COLUMNS)}`;
       questions.push(parseQuestionRow(row));
       position += 1;

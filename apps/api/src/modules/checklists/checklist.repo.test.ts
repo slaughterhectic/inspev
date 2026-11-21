@@ -13,6 +13,7 @@ test("findTemplate row shape conforms to ChecklistTemplate schema", () => {
     name: "Inspeção veicular básica",
     description: null,
     serviceType: "csv",
+    sourceForm: "FORM-TEC-002.1 rev. 00",
     isActive: true,
     version: 1,
     createdAt: new Date(), // Bun.SQL returns Date for timestamptz
@@ -32,7 +33,11 @@ test("findTemplate row shape conforms to ChecklistTemplate schema", () => {
         stageId: "00000000-0000-0000-0000-000000000010",
         position: 0,
         text: "Pneus em bom estado?",
-        photoRequired: true,
+        photoSlots: ["Visão geral"],
+        groupKey: null,
+        rowLabel: null,
+        columnLabel: null,
+        itemCode: "08.03",
         // A conformity question stores nulls for the numeric columns; the schema
         // strips them via the discriminated union.
         kind: "conformidade",
@@ -48,13 +53,18 @@ test("findTemplate row shape conforms to ChecklistTemplate schema", () => {
         stageId: "00000000-0000-0000-0000-000000000010",
         position: 1,
         text: "Profundidade do sulco — 1º eixo esquerdo",
-        photoRequired: false,
+        photoSlots: [],
+        groupKey: "Sulco dos pneus (mm)",
+        rowLabel: "1º eixo",
+        columnLabel: "Esquerdo",
+        itemCode: null,
         kind: "numerico",
         unit: "mm",
         decimals: 1,
         min: 1.6, // double precision → number
         max: null,
         code: "sulco.eixo1.esq",
+        instrumentCode: "PI060",
       },
     ],
   };

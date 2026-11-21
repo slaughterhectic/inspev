@@ -69,6 +69,12 @@ const QuestionBase = z.object({
   rowLabel: z.string().max(60).nullable(),
   /** Column label within the group's table (e.g. "Esquerdo", "Direito"). */
   columnLabel: z.string().max(60).nullable(),
+  /**
+   * The item number printed on the source form (e.g. "02.12", "09.07.03.01").
+   * Forms skip and nest numbers, so it's stored rather than derived; null =
+   * number by position. Optional on read so pre-1.1 cached templates parse.
+   */
+  itemCode: z.string().max(20).nullable().optional().default(null),
 });
 
 /** A classic Aprovado/Reprovado/Não se aplica question. */
@@ -223,6 +229,14 @@ const NewQuestionBase = z.object({
     .nullable()
     .optional()
     .default(null),
+  itemCode: z
+    .string()
+    .trim()
+    .max(20)
+    .transform((s) => s || null)
+    .nullable()
+    .optional()
+    .default(null),
 });
 
 export const NewConformidadeQuestion = NewQuestionBase.extend({
@@ -345,6 +359,7 @@ export function expandGroupGenerator(input: GroupGeneratorInput): NewQuestion[] 
         groupKey: input.groupKey,
         rowLabel: row,
         columnLabel: col,
+        itemCode: null,
       };
       if (input.kind === "numerico") {
         out.push({
@@ -364,3 +379,22 @@ export function expandGroupGenerator(input: GroupGeneratorInput): NewQuestion[] 
   }
   return out;
 }
+
+/**
+ * One entry of the built-in template library: a regulatory form transcribed
+ * into a ready-to-import checklist. `imported` = a template with the same
+ * `sourceForm` already exists, so the UI can show it as installed.
+ */
+export const ChecklistLibraryEntry = z.object({
+  key: z.string(),
+  family: z.string(),
+  name: z.string(),
+  sourceForm: z.string(),
+  serviceType: ServiceType,
+  description: z.string(),
+  stageCount: z.number().int().nonnegative(),
+  questionCount: z.number().int().nonnegative(),
+  numericCount: z.number().int().nonnegative(),
+  imported: z.boolean(),
+});
+export type ChecklistLibraryEntry = z.infer<typeof ChecklistLibraryEntry>;

@@ -17,6 +17,8 @@ import { instrumentRoutes } from "./modules/instruments";
 import { govSubmissionRoutes } from "./modules/gov-submissions";
 import { roleRoutes } from "./modules/roles";
 import { userRoutes, sessionRoutes } from "./modules/users";
+import { eventRoutes } from "./modules/events.routes";
+import { publishChange } from "./platform/events";
 
 /**
  * Composition root of the modular monolith. Each feature module exposes a Hono
@@ -25,7 +27,8 @@ import { userRoutes, sessionRoutes } from "./modules/users";
  * for an end-to-end typed RPC client (`hono/client`, no codegen).
  */
 const app = new Hono()
-  .use("*", logger())
+  // The SSE stream carries the session token in its query string — keep it out of access logs.
+  .use("*", (c, next) => (c.req.path.startsWith("/events") ? next() : logger()(c, next)))
   .use(
     "*",
     cors({
@@ -36,6 +39,14 @@ const app = new Hono()
     }),
   )
   .use("*", schemaVersionGuard)
+  // Every successful write feeds the live change stream (see platform/events).
+  .use("*", async (c, next) => {
+    await next();
+    const method = c.req.method;
+    if (method === "GET" || method === "OPTIONS" || c.res.status >= 400) return;
+    const resource = new URL(c.req.url).pathname.split("/").filter(Boolean)[0] ?? "";
+    if (resource && resource !== "session") publishChange({ resource, method, at: new Date().toISOString() });
+  })
   .get("/health", (c) => c.json({ status: "ok", schemaVersion: SCHEMA_VERSION }))
   .route("/checklists", checklistRoutes)
   .route("/inspectors", inspectorRoutes)
@@ -49,7 +60,8 @@ const app = new Hono()
   .route("/gov-submissions", govSubmissionRoutes)
   .route("/roles", roleRoutes)
   .route("/users", userRoutes)
-  .route("/session", sessionRoutes);
+  .route("/session", sessionRoutes)
+  .route("/events", eventRoutes);
 
 app.onError((err, c) => {
   if (err instanceof HTTPException) return c.json({ message: err.message }, err.status);

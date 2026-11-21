@@ -247,7 +247,14 @@
     "photoRequiredBadge": "Foto obrigatória",
     "photoOptionalBadge": "Sem foto (opcional)",
     "quickPhotoSuggestions": "Sugestões rápidas de fotos:",
-    "photoPresets": ["Foto do item", "Visão geral", "Detalhe / Avaria", "Chassi", "Placa", "Painel / Hodômetro"],
+    "photoPresets": [
+      "Foto do item",
+      "Visão geral",
+      "Detalhe / Avaria",
+      "Chassi",
+      "Placa",
+      "Painel / Hodômetro"
+    ],
     "removePhotoSlot": "Remover {{slot}}",
     "customPhotoPlaceholder": "Outro ângulo ou foto personalizada (ex.: Detalhe do pneu)…",
     "addPhotoButton": "Adicionar",
@@ -269,7 +276,8 @@
       "unitModelLabel": "Código (modelo)",
       "missingFields": "Preencha o grupo, ao menos uma linha, uma coluna e o texto do item.",
       "generate": "Gerar perguntas"
-    }
+    },
+    "itemCodeHint": "Número do item no formulário (ex.: 02.12). Vazio = numeração automática."
   },
   "checklists": {
     "title": "Checklists",
@@ -311,7 +319,6 @@
     "max": "Máximo",
     "removeStage": "Excluir etapa",
     "removeQuestion": "Excluir pergunta",
-    "active": "Ativo",
     "inactive": "Inativo",
     "questionCount_one": "{{count}} pergunta",
     "questionCount_other": "{{count}} perguntas",
@@ -376,7 +383,23 @@
     "statOpenNonConformities": "Não conformidades abertas",
     "recentOrders": "Ordens de serviço recentes",
     "viewAll": "Ver todas",
-    "reportShort": "Laudo"
+    "reportShort": "Laudo",
+    "connecting": "Conectando…",
+    "statWaiting": "Aguardando atribuição",
+    "hintInProgress": "Atribuídas ou em inspeção",
+    "hintWaiting": "Abertas, sem inspetor",
+    "statApprovalRate": "Taxa de aprovação",
+    "hintApprovalRate_one": "Sobre {{count}} inspeção concluída",
+    "hintApprovalRate_other": "Sobre {{count}} inspeções concluídas",
+    "hintNcs": "Requerem tratamento",
+    "trendTitle": "Inspeções realizadas",
+    "trendSubtitle": "{{count}} nos últimos {{days}} dias",
+    "seriesApproved": "Sem reprovações",
+    "seriesWithFailures": "Com reprovações",
+    "statusTitle": "Ordens por status",
+    "statusSubtitle": "{{count}} ordens de serviço",
+    "serviceTitle": "Por tipo de serviço",
+    "serviceSubtitle": "Distribuição das OS por regime"
   },
   "certificates": {
     "title": "Certificados",
@@ -420,7 +443,14 @@
     "missingPhotos_one": "Falta {{count}} foto",
     "missingPhotos_other": "Faltam {{count}} fotos",
     "addNote": "+ observação",
-    "notePlaceholder": "Observação (opcional)"
+    "notePlaceholder": "Observação (opcional)",
+    "answeredCount": "{{done}}/{{total}} respondidos",
+    "markRemainingApproved_one": "Marcar {{count}} restante como Aprovado",
+    "markRemainingApproved_other": "Marcar {{count}} restantes como Aprovado",
+    "verdict": "Resultado",
+    "details": "Observação e fotos",
+    "approvedWithAttention": "Aprovado com atenção",
+    "photos": "Fotos {{done}}/{{total}}"
   },
   "inspectorScan": {
     "title": "Escanear QR da ordem",
@@ -484,16 +514,43 @@
     "remove": "Excluir"
   },
   "permission": {
-    "templates": { "view": "Ver checklists", "edit": "Editar checklists" },
-    "os": { "view": "Ver ordens de serviço", "create": "Abrir ordens de serviço", "assign": "Atribuir ordens de serviço", "claim": "Assumir ordem via QR (inspetor)" },
-    "responses": { "view": "Ver inspeções preenchidas" },
-    "laudos": { "view": "Ver laudos", "edit": "Editar laudos" },
-    "certificates": { "view": "Ver certificados", "issue": "Emitir certificados" },
-    "nonconformities": { "view": "Ver não conformidades", "resolve": "Resolver não conformidades" },
-    "inspectors": { "manage": "Gerenciar inspetores" },
-    "instruments": { "manage": "Gerenciar instrumentos" },
-    "users": { "manage": "Gerenciar usuários" },
-    "roles": { "manage": "Gerenciar perfis de acesso" }
+    "templates": {
+      "view": "Ver checklists",
+      "edit": "Editar checklists"
+    },
+    "os": {
+      "view": "Ver ordens de serviço",
+      "create": "Abrir ordens de serviço",
+      "assign": "Atribuir ordens de serviço",
+      "claim": "Assumir ordem via QR (inspetor)"
+    },
+    "responses": {
+      "view": "Ver inspeções preenchidas"
+    },
+    "laudos": {
+      "view": "Ver laudos",
+      "edit": "Editar laudos"
+    },
+    "certificates": {
+      "view": "Ver certificados",
+      "issue": "Emitir certificados"
+    },
+    "nonconformities": {
+      "view": "Ver não conformidades",
+      "resolve": "Resolver não conformidades"
+    },
+    "inspectors": {
+      "manage": "Gerenciar inspetores"
+    },
+    "instruments": {
+      "manage": "Gerenciar instrumentos"
+    },
+    "users": {
+      "manage": "Gerenciar usuários"
+    },
+    "roles": {
+      "manage": "Gerenciar perfis de acesso"
+    }
   },
   "permissionGroup": {
     "checklists": "Checklists",
@@ -540,5 +597,27 @@
     "revokeConfirm": "O aparelho deste inspetor será desconectado e não conseguirá mais enviar inspeções até um novo pareamento.",
     "successTitle": "Ação concluída",
     "errorTitle": "Não foi possível concluir"
+  },
+  "library": {
+    "tab": "Biblioteca de modelos",
+    "myChecklists": "Meus checklists",
+    "title": "Formulários regulatórios prontos",
+    "subtitle": "Formulários INSPEV / Inmetro transcritos item a item, com numeração oficial, limites e EIMEs. Importe e use imediatamente.",
+    "importAll": "Importar todos ({{count}})",
+    "allImported": "Todos importados",
+    "search": "Buscar formulário…",
+    "allFamilies": "Todos",
+    "installed": "Instalado",
+    "import": "Importar",
+    "importing": "Importando…",
+    "stages_one": "{{count}} seção",
+    "stages_other": "{{count}} seções",
+    "items_one": "{{count}} item",
+    "items_other": "{{count}} itens",
+    "measured_one": "{{count}} medição",
+    "measured_other": "{{count}} medições",
+    "importedToast": "\"{{name}}\" importado",
+    "importedAllToast_one": "{{count}} checklist importado",
+    "importedAllToast_other": "{{count}} checklists importados"
   }
 }

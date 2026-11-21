@@ -19,6 +19,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
+import { useLiveUpdates } from "@/lib/live";
 
 const VERDICT_BADGE: Record<string, "success" | "warning" | "danger" | "secondary"> = {
   conforme: "success",
@@ -59,6 +60,7 @@ export function LaudoPage() {
   const { id: osId = "" } = useParams();
   const { has } = useSession();
   const { data, loading, error, reload } = useAsync(() => getLaudo(osId), [osId]);
+  useLiveUpdates(reload, ["ordens-servico", "responses", "certificates"]);
 
   if (!has("laudos.view")) return <p className="text-sm text-muted-foreground">{t("common.noPermission")}</p>;
   if (loading) return <div className="h-64 animate-pulse rounded-xl border border-border/70 bg-muted/40" />;

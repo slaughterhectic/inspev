@@ -247,7 +247,14 @@
     "photoRequiredBadge": "Photo required",
     "photoOptionalBadge": "No photo (optional)",
     "quickPhotoSuggestions": "Quick photo presets:",
-    "photoPresets": ["Item Photo", "General View", "Detail / Damage", "Chassis", "Plate", "Dashboard / Odometer"],
+    "photoPresets": [
+      "Item Photo",
+      "General View",
+      "Detail / Damage",
+      "Chassis",
+      "Plate",
+      "Dashboard / Odometer"
+    ],
     "removePhotoSlot": "Remove {{slot}}",
     "customPhotoPlaceholder": "Another angle or custom photo (e.g., Tire detail)…",
     "addPhotoButton": "Add",
@@ -269,7 +276,8 @@
       "unitModelLabel": "Code (template)",
       "missingFields": "Fill in the group, at least one row, one column, and the item text.",
       "generate": "Generate Questions"
-    }
+    },
+    "itemCodeHint": "Item number on the form (e.g. 02.12). Empty = automatic numbering."
   },
   "checklists": {
     "title": "Checklists",
@@ -311,7 +319,6 @@
     "max": "Maximum",
     "removeStage": "Delete Stage",
     "removeQuestion": "Delete Question",
-    "active": "Active",
     "inactive": "Inactive",
     "questionCount_one": "{{count}} question",
     "questionCount_other": "{{count}} questions",
@@ -376,7 +383,23 @@
     "statOpenNonConformities": "Open non-conformities",
     "recentOrders": "Recent work orders",
     "viewAll": "View all",
-    "reportShort": "Report"
+    "reportShort": "Report",
+    "connecting": "Connecting…",
+    "statWaiting": "Awaiting assignment",
+    "hintInProgress": "Assigned or being inspected",
+    "hintWaiting": "Open, no inspector yet",
+    "statApprovalRate": "Approval rate",
+    "hintApprovalRate_one": "Across {{count}} finished inspection",
+    "hintApprovalRate_other": "Across {{count}} finished inspections",
+    "hintNcs": "Need follow-up",
+    "trendTitle": "Inspections performed",
+    "trendSubtitle": "{{count}} in the last {{days}} days",
+    "seriesApproved": "No failures",
+    "seriesWithFailures": "With failures",
+    "statusTitle": "Orders by status",
+    "statusSubtitle": "{{count}} work orders",
+    "serviceTitle": "By service type",
+    "serviceSubtitle": "Work orders by regime"
   },
   "certificates": {
     "title": "Certificates",
@@ -420,7 +443,14 @@
     "missingPhotos_one": "{{count}} photo missing",
     "missingPhotos_other": "{{count}} photos missing",
     "addNote": "+ note",
-    "notePlaceholder": "Note (optional)"
+    "notePlaceholder": "Note (optional)",
+    "answeredCount": "{{done}}/{{total}} answered",
+    "markRemainingApproved_one": "Mark {{count}} remaining as Approved",
+    "markRemainingApproved_other": "Mark {{count}} remaining as Approved",
+    "verdict": "Result",
+    "details": "Note and photos",
+    "approvedWithAttention": "Approved with attention",
+    "photos": "Photos {{done}}/{{total}}"
   },
   "inspectorScan": {
     "title": "Scan Work Order QR",
@@ -484,16 +514,43 @@
     "remove": "Delete"
   },
   "permission": {
-    "templates": { "view": "View checklists", "edit": "Edit checklists" },
-    "os": { "view": "View work orders", "create": "Create work orders", "assign": "Assign work orders", "claim": "Claim work order via QR (inspector)" },
-    "responses": { "view": "View completed inspections" },
-    "laudos": { "view": "View reports", "edit": "Edit reports" },
-    "certificates": { "view": "View certificates", "issue": "Issue certificates" },
-    "nonconformities": { "view": "View non-conformities", "resolve": "Resolve non-conformities" },
-    "inspectors": { "manage": "Manage inspectors" },
-    "instruments": { "manage": "Manage instruments" },
-    "users": { "manage": "Manage users" },
-    "roles": { "manage": "Manage access roles" }
+    "templates": {
+      "view": "View checklists",
+      "edit": "Edit checklists"
+    },
+    "os": {
+      "view": "View work orders",
+      "create": "Create work orders",
+      "assign": "Assign work orders",
+      "claim": "Claim work order via QR (inspector)"
+    },
+    "responses": {
+      "view": "View completed inspections"
+    },
+    "laudos": {
+      "view": "View reports",
+      "edit": "Edit reports"
+    },
+    "certificates": {
+      "view": "View certificates",
+      "issue": "Issue certificates"
+    },
+    "nonconformities": {
+      "view": "View non-conformities",
+      "resolve": "Resolve non-conformities"
+    },
+    "inspectors": {
+      "manage": "Manage inspectors"
+    },
+    "instruments": {
+      "manage": "Manage instruments"
+    },
+    "users": {
+      "manage": "Manage users"
+    },
+    "roles": {
+      "manage": "Manage access roles"
+    }
   },
   "permissionGroup": {
     "checklists": "Checklists",
@@ -540,5 +597,27 @@
     "revokeConfirm": "The inspector device will be disconnected and will not be able to sync until paired again.",
     "successTitle": "Action Completed",
     "errorTitle": "Could not complete action"
+  },
+  "library": {
+    "tab": "Template library",
+    "myChecklists": "My checklists",
+    "title": "Ready-made regulatory forms",
+    "subtitle": "INSPEV / Inmetro forms transcribed item by item, with official numbering, limits and instruments. Import and use right away.",
+    "importAll": "Import all ({{count}})",
+    "allImported": "All imported",
+    "search": "Search forms…",
+    "allFamilies": "All",
+    "installed": "Installed",
+    "import": "Import",
+    "importing": "Importing…",
+    "stages_one": "{{count}} section",
+    "stages_other": "{{count}} sections",
+    "items_one": "{{count}} item",
+    "items_other": "{{count}} items",
+    "measured_one": "{{count}} measurement",
+    "measured_other": "{{count}} measurements",
+    "importedToast": "\"{{name}}\" imported",
+    "importedAllToast_one": "{{count}} checklist imported",
+    "importedAllToast_other": "{{count}} checklists imported"
   }
 }

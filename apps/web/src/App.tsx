@@ -83,7 +83,7 @@ export function InspectorShell() {
   return (
     <div className="min-h-screen">
       <header className="sticky top-0 z-30 border-b border-border bg-background/90 backdrop-blur-md">
-        <div className="mx-auto flex h-16 max-w-xl items-center justify-between px-4 sm:px-5">
+        <div className="mx-auto flex h-16 max-w-3xl items-center justify-between px-4 sm:px-5">
           <img src="/logo.jpg" alt="Inspev" className="h-8 w-auto rounded-md shadow-soft" />
           <div className="flex items-center gap-2 sm:gap-3">
             <LanguageSwitcher />
@@ -92,7 +92,7 @@ export function InspectorShell() {
           </div>
         </div>
       </header>
-      <main className="mx-auto max-w-xl px-4 py-6 sm:px-5 sm:py-8">
+      <main className="mx-auto max-w-3xl px-4 py-6 sm:px-5 sm:py-8">
         <Outlet />
       </main>
     </div>

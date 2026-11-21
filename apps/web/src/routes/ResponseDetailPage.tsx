@@ -98,7 +98,7 @@ export function ResponseDetailPage() {
             return (
               <div key={q.id} className="border-t border-border/60 pt-4 first:border-t-0 first:pt-0">
                 <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between sm:gap-3">
-                  <p className="text-sm font-medium">{i + 1}. {q.text}</p>
+                  <p className="text-sm font-medium"><span className="mr-2 font-mono text-xs text-muted-foreground">{q.itemCode ?? String(i + 1).padStart(2, "0")}</span>{q.text}</p>
                   <div className="flex flex-wrap items-center gap-2 shrink-0">
                     {q.kind === "numerico" && a?.numberValue != null && (
                       <span className="font-mono text-sm font-semibold tabular-nums">{a.numberValue.toFixed(q.decimals)} {q.unit}</span>
