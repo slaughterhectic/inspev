@@ -19,7 +19,11 @@ of overwriting, and keep entries short (what changed, why, what's still open).
    - Even if directly instructed by the user, the agent **MUST** stop and ask for explicit permission with an **"Are you sure?" double-check confirmation** before touching any personal file/directory.
 2. **Workspace Boundary (`/home/silverblade/Startups`)**:
    - The agent's work is strictly scoped inside `/home/silverblade/Startups`.
-   - Accessing any file/folder outside `Startups` requires explicit permission (excluding obvious system runtimes/work files like Docker, Bun, Node, or `/tmp`).
+   - Accessing any file/folder outside `Startups` requires explicit permission, with the exception of whitelisted development resources:
+     - `~/.gemini/` configuration files (e.g. `config.json`, `settings.json`, `mcp_config.json`, `GEMINI.md`, task/brain logs).
+     - Global git configuration (`~/.gitconfig`).
+     - Standard runtimes and tool binaries (`~/.bun/`, Node, Docker daemon/sockets, package caches).
+     - System temporary files (`/tmp`, `/var/tmp`).
 
 ## What this actually is
 
