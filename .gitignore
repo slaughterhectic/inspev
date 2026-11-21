@@ -8,3 +8,6 @@ build/
 *.log
 .DS_Store
 .vercel
+
+# Firebase Android config — provided to EAS builds as the GOOGLE_SERVICES_JSON file variable
+apps/mobile/google-services.json
