@@ -695,7 +695,9 @@
     "unscheduledHint": "drag onto a day (lands at 09:00)",
     "cantUnassign": "To remove the inspector, edit the work order.",
     "needsChecklist": "Set the work order's checklist before assigning an inspector.",
-    "moved": "{{os}} rescheduled to {{when}}"
+    "moved": "{{os}} rescheduled to {{when}}",
+    "dragHint": "drag to reschedule or reassign",
+    "locked": "finished — can't be rescheduled"
   },
   "audit": {
     "title": "History (audit trail)",

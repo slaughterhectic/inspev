@@ -695,7 +695,9 @@
     "unscheduledHint": "arraste para um dia (entra às 09:00)",
     "cantUnassign": "Para remover o inspetor, edite a OS.",
     "needsChecklist": "Defina o checklist da OS antes de atribuir um inspetor.",
-    "moved": "{{os}} reagendada para {{when}}"
+    "moved": "{{os}} reagendada para {{when}}",
+    "dragHint": "arraste para reagendar ou reatribuir",
+    "locked": "concluída — não pode ser reagendada"
   },
   "audit": {
     "title": "Histórico (auditoria)",

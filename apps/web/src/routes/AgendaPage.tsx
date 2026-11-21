@@ -13,7 +13,7 @@ import {
   type DragEndEvent,
   type DragStartEvent,
 } from "@dnd-kit/core";
-import { CalendarDays, ChevronLeft, ChevronRight, GripVertical, Inbox, UserX } from "lucide-react";
+import { CalendarDays, ChevronLeft, ChevronRight, GripVertical, Inbox, Lock, UserX } from "lucide-react";
 import type { InspectorWithAccess, OrdemServicoSummary } from "@inspev/schema";
 import { listInspectors, listOrdens, rescheduleOrdem } from "@/lib/api";
 import { useAsync } from "@/hooks/useAsync";
@@ -24,6 +24,7 @@ import { ACTIVE_STATUSES, countdown, useNow } from "@/lib/alerts";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { cn, fmtOsNumero } from "@/lib/utils";
+import { Portal } from "@/components/ui/portal";
 import { UNASSIGNED, planMove } from "@/lib/agenda";
 
 /**
@@ -241,7 +242,14 @@ export function AgendaPage() {
           </div>
         </Card>
 
-        <DragOverlay dropAnimation={null}>{dragging ? <OsCard os={dragging} draggable={false} overlay /> : null}</DragOverlay>
+        {/* Portaled: the page root's mount animation leaves a CSS transform, which
+            would offset this position:fixed preview — and with it dnd-kit's
+            collision detection, so drops never registered (same issue as modals). */}
+        <Portal>
+          <DragOverlay dropAnimation={null} zIndex={60}>
+            {dragging ? <CardBody os={dragging} draggable overlay /> : null}
+          </DragOverlay>
+        </Portal>
       </DndContext>
 
       {(ordensQ.loading && !ordensQ.data) && <div className="h-40 animate-pulse rounded-xl bg-muted/40" />}
@@ -269,40 +277,53 @@ function DayCell({ id, today, enabled, children }: { id: string; today: boolean;
   );
 }
 
+/** Grid card: the draggable wrapper. The drag preview uses the plain `CardBody`
+ * — registering a second draggable with the same id breaks drop detection. */
 function OsCard({
   os,
   draggable,
   onOpen,
-  overlay = false,
   className,
 }: {
   os: OrdemServicoSummary;
   draggable: boolean;
   onOpen?: () => void;
-  overlay?: boolean;
   className?: string;
 }) {
-  const { t, i18n } = useTranslation();
-  const now = useNow(30_000);
+  const { t } = useTranslation();
   const { attributes, listeners, setNodeRef, isDragging } = useDraggable({ id: os.id, disabled: !draggable });
+  return (
+    <div
+      ref={setNodeRef}
+      {...(draggable ? attributes : {})}
+      {...(draggable ? listeners : {})}
+      onClick={onOpen}
+      title={
+        draggable
+          ? `${fmtOsNumero(os.numero)} · ${os.clienteNome}${os.checklistNome ? ` · ${os.checklistNome}` : ""} — ${t("agenda.dragHint")}`
+          : `${fmtOsNumero(os.numero)} · ${t("agenda.locked")}`
+      }
+      className={cn("touch-none", isDragging && "opacity-30", className)}
+    >
+      <CardBody os={os} draggable={draggable} />
+    </div>
+  );
+}
+
+function CardBody({ os, draggable, overlay = false }: { os: OrdemServicoSummary; draggable: boolean; overlay?: boolean }) {
+  const { t } = useTranslation();
+  const now = useNow(30_000);
   const when = os.agendadaPara ? new Date(os.agendadaPara) : null;
   const active = ACTIVE_STATUSES.includes(os.status);
   const tone = when && active ? countdown(when, now).tone : "neutral";
   return (
     <div
-      ref={setNodeRef}
-      {...attributes}
-      {...listeners}
-      onClick={onOpen}
-      title={`${fmtOsNumero(os.numero)} · ${os.clienteNome}${os.checklistNome ? ` · ${os.checklistNome}` : ""}`}
       className={cn(
-        "group cursor-pointer select-none rounded-lg border bg-background p-2 text-xs shadow-soft transition",
-        draggable ? "hover:border-primary/50" : "opacity-60",
+        "group select-none rounded-lg border bg-background p-2 text-xs shadow-soft transition",
+        draggable ? "cursor-grab hover:border-primary/50 active:cursor-grabbing" : "cursor-pointer opacity-60",
         tone === "soon" && "border-atencao/60",
         (tone === "urgent" || tone === "overdue") && "border-nao-conforme/70",
-        isDragging && !overlay && "opacity-30",
-        overlay && "rotate-2 shadow-lift ring-2 ring-primary",
-        className,
+        overlay && "rotate-2 cursor-grabbing shadow-lift ring-2 ring-primary",
       )}
     >
       <div className="flex items-center gap-1.5">
@@ -311,7 +332,11 @@ function OsCard({
           {when ? when.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }) : "—"}
         </span>
         <span className="truncate font-mono font-semibold">{os.veiculoPlaca ?? os.veiculoChassi ?? ""}</span>
-        {draggable && <GripVertical className="ml-auto size-3.5 shrink-0 text-muted-foreground opacity-0 group-hover:opacity-100" />}
+        {draggable ? (
+          <GripVertical className="ml-auto size-3.5 shrink-0 text-muted-foreground opacity-40 group-hover:opacity-100" />
+        ) : (
+          <Lock className="ml-auto size-3 shrink-0 text-muted-foreground" />
+        )}
       </div>
       <p className="mt-0.5 truncate text-muted-foreground">{os.clienteNome}</p>
       {!active && <p className="mt-0.5 text-[10px] font-semibold text-muted-foreground">{t(`status.${os.status}`)}</p>}
