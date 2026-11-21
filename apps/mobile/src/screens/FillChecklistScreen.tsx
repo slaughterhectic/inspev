@@ -39,7 +39,7 @@ import {
 } from "../lib/offline";
 import { isOnline, sync } from "../lib/sync";
 import { uuidv4 } from "../lib/uuid";
-import { answerColor, answerTint, colors, fonts } from "../theme";
+import { answerColor, answerTint, colors, fonts, shadow } from "../theme";
 
 const ANSWER_ORDER: AnswerValue[] = ["conforme", "atencao", "nao_conforme", "nao_se_aplica"];
 
@@ -575,6 +575,9 @@ export function FillChecklistScreen({
         <Text style={styles.headerTitle} numberOfLines={1}>
           {stageIndex + 1}. {currentStage.name}
         </Text>
+        <View style={styles.progressTrack}>
+          <View style={[styles.progressFill, { width: `${((stageIndex + 1) / stages.length) * 100}%` }]} />
+        </View>
       </View>
 
       <ScrollView ref={stageScrollRef} style={styles.scroll} contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
@@ -765,16 +768,18 @@ const styles = StyleSheet.create({
   center: { alignItems: "center", justifyContent: "center", gap: 12 },
   header: { paddingHorizontal: 16, paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: colors.border, gap: 4 },
   headerTitle: { fontSize: 20, fontFamily: fonts.display, color: colors.text },
+  progressTrack: { height: 4, borderRadius: 2, backgroundColor: colors.surfaceAlt, overflow: "hidden", marginTop: 4 },
+  progressFill: { height: "100%", borderRadius: 2, backgroundColor: colors.primary },
   scroll: { flex: 1 },
   body: { padding: 16, paddingBottom: 32, gap: 12 },
   sectionTitle: { fontSize: 13, fontFamily: fonts.semibold, color: colors.textMuted, textTransform: "uppercase", letterSpacing: 0.5, marginTop: 4 },
-  stageRow: { flexDirection: "row", alignItems: "center", gap: 12, backgroundColor: colors.surface, borderRadius: 14, padding: 14, borderWidth: 1, borderColor: colors.border, borderLeftWidth: 4 },
+  stageRow: { flexDirection: "row", alignItems: "center", gap: 12, backgroundColor: colors.surface, borderRadius: 14, padding: 14, borderWidth: 1, borderColor: colors.border, borderLeftWidth: 4, ...shadow.card },
   stageIcon: { width: 40, height: 40, borderRadius: 20, alignItems: "center", justifyContent: "center" },
   stageInfo: { flex: 1, gap: 2 },
   stageName: { fontSize: 15, fontFamily: fonts.semibold, color: colors.text },
   stageSub: { fontSize: 13, fontFamily: fonts.medium, color: colors.textMuted },
   chevron: { fontSize: 22, color: colors.textFaint, fontFamily: fonts.medium },
-  card: { backgroundColor: colors.surface, borderRadius: 14, padding: 16, borderWidth: 1, borderColor: colors.border, gap: 10 },
+  card: { backgroundColor: colors.surface, borderRadius: 14, padding: 16, borderWidth: 1, borderColor: colors.border, gap: 10, ...shadow.card },
   label: { fontSize: 13, fontFamily: fonts.semibold, color: colors.textMuted },
   vehicleValue: { fontSize: 24, fontFamily: fonts.bold, color: colors.text, letterSpacing: 1 },
   question: { fontSize: 16, fontFamily: fonts.semibold, color: colors.text },
@@ -784,7 +789,7 @@ const styles = StyleSheet.create({
   textoLivre: { minHeight: 60 },
   segment: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   segmentBtn: { flexGrow: 1, flexBasis: "47%", paddingVertical: 10, borderRadius: 8, borderWidth: 1.5, alignItems: "center" },
-  segmentBtnSelected: { elevation: 3, shadowColor: "#000", shadowOpacity: 0.4, shadowRadius: 4, shadowOffset: { width: 0, height: 2 } },
+  segmentBtnSelected: shadow.card,
   segmentText: { fontSize: 13, fontFamily: fonts.bold },
   numericBlock: { gap: 8 },
   numericRow: { flexDirection: "row", alignItems: "center", gap: 10 },
@@ -818,7 +823,7 @@ const styles = StyleSheet.create({
   tableChip: { width: 36, height: 36, borderRadius: 18, alignItems: "center", justifyContent: "center" },
   tableChipText: { color: "#fff", fontFamily: fonts.bold, fontSize: 14 },
   footer: { padding: 16, borderTopWidth: 1, borderTopColor: colors.border, backgroundColor: colors.bg, gap: 12 },
-  submit: { backgroundColor: colors.primary, borderRadius: 12, paddingVertical: 16, alignItems: "center" },
+  submit: { backgroundColor: colors.primary, borderRadius: 12, paddingVertical: 16, alignItems: "center", ...shadow.lift },
   submitDisabled: { opacity: 0.6 },
   submitText: { color: colors.primaryText, fontSize: 16, fontFamily: fonts.bold },
 });

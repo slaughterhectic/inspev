@@ -7,7 +7,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { EnrollmentQr } from "@inspev/schema";
 import { enroll } from "../lib/api";
 import { setSession } from "../lib/session";
-import { answerColor, answerTint, colors, fonts } from "../theme";
+import { answerColor, answerTint, colors, fonts, shadow } from "../theme";
 
 /**
  * The locked entry point: the app can do nothing until a device is paired by
@@ -79,44 +79,46 @@ export function PairingScreen({
       )}
 
       <View style={styles.frame}>
-        {permission?.granted ? (
-          <>
-            <CameraView
-              style={StyleSheet.absoluteFill}
-              facing="back"
-              barcodeScannerSettings={{ barcodeTypes: ["qr"] }}
-              onBarcodeScanned={active && !pairing ? ({ data }) => void handleScan(data) : undefined}
-            />
-            {pairing && (
-              <View style={styles.overlay}>
-                <ActivityIndicator size="large" color={colors.primary} />
-                <Text style={styles.overlayText}>Pareando…</Text>
-              </View>
-            )}
-            {error && !pairing && (
-              // Scanning stopped after a bad read — cover the live feed so it clearly
-              // reads as paused until the operator taps "Tentar novamente".
-              <View style={styles.overlay}>
-                <Ionicons name="scan-outline" size={44} color={colors.textMuted} />
-                <Text style={styles.overlayText}>Leitura pausada</Text>
-              </View>
-            )}
-          </>
-        ) : (
-          <View style={styles.permission}>
-            <Ionicons name="qr-code-outline" size={48} color={colors.textMuted} />
-            <Text style={styles.permissionText}>
-              {permission && !permission.canAskAgain
-                ? "Permissão de câmera negada. Habilite-a nas configurações do aparelho."
-                : "Precisamos da câmera para ler o QR Code."}
-            </Text>
-            {permission?.canAskAgain !== false && (
-              <Pressable style={styles.button} onPress={requestPermission}>
-                <Text style={styles.buttonText}>Permitir câmera</Text>
-              </Pressable>
-            )}
-          </View>
-        )}
+        <View style={styles.frameClip}>
+          {permission?.granted ? (
+            <>
+              <CameraView
+                style={StyleSheet.absoluteFill}
+                facing="back"
+                barcodeScannerSettings={{ barcodeTypes: ["qr"] }}
+                onBarcodeScanned={active && !pairing ? ({ data }) => void handleScan(data) : undefined}
+              />
+              {pairing && (
+                <View style={styles.overlay}>
+                  <ActivityIndicator size="large" color={colors.primary} />
+                  <Text style={styles.overlayText}>Pareando…</Text>
+                </View>
+              )}
+              {error && !pairing && (
+                // Scanning stopped after a bad read — cover the live feed so it clearly
+                // reads as paused until the operator taps "Tentar novamente".
+                <View style={styles.overlay}>
+                  <Ionicons name="scan-outline" size={44} color={colors.textMuted} />
+                  <Text style={styles.overlayText}>Leitura pausada</Text>
+                </View>
+              )}
+            </>
+          ) : (
+            <View style={styles.permission}>
+              <Ionicons name="qr-code-outline" size={48} color={colors.textMuted} />
+              <Text style={styles.permissionText}>
+                {permission && !permission.canAskAgain
+                  ? "Permissão de câmera negada. Habilite-a nas configurações do aparelho."
+                  : "Precisamos da câmera para ler o QR Code."}
+              </Text>
+              {permission?.canAskAgain !== false && (
+                <Pressable style={styles.button} onPress={requestPermission}>
+                  <Text style={styles.buttonText}>Permitir câmera</Text>
+                </Pressable>
+              )}
+            </View>
+          )}
+        </View>
       </View>
 
       <View style={styles.footer}>
@@ -159,6 +161,11 @@ const styles = StyleSheet.create({
     maxWidth: 320,
     marginTop: 32,
     borderRadius: 24,
+    ...shadow.lift,
+  },
+  frameClip: {
+    flex: 1,
+    borderRadius: 24,
     overflow: "hidden",
     backgroundColor: colors.surface,
     borderWidth: 1,
@@ -169,19 +176,20 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     gap: 12,
-    backgroundColor: "hsla(222, 60%, 8%, 0.7)",
+    backgroundColor: "rgba(0, 0, 0, 0.72)",
   },
   overlayText: { color: colors.text, fontSize: 15, fontFamily: fonts.semibold },
   permission: { flex: 1, alignItems: "center", justifyContent: "center", gap: 14, padding: 24 },
   permissionText: { color: colors.textMuted, fontSize: 14, fontFamily: fonts.body, textAlign: "center", lineHeight: 20 },
   footer: { flex: 1, justifyContent: "center", alignItems: "center", gap: 14 },
-  error: { color: "hsl(0, 72%, 65%)", fontSize: 14, fontFamily: fonts.medium, textAlign: "center" },
+  error: { color: "hsl(4, 72%, 65%)", fontSize: 14, fontFamily: fonts.medium, textAlign: "center" },
   muted: { color: colors.textFaint, fontSize: 13, fontFamily: fonts.body, textAlign: "center", lineHeight: 19 },
   button: {
     backgroundColor: colors.primary,
-    paddingHorizontal: 22,
-    paddingVertical: 12,
+    paddingHorizontal: 24,
+    paddingVertical: 14,
     borderRadius: 12,
+    ...shadow.card,
   },
   buttonText: { color: colors.primaryText, fontSize: 15, fontFamily: fonts.bold },
 });

@@ -7,7 +7,7 @@ import { OS_STATUS_LABELS, SERVICE_TYPE_LABELS, type OrdemServicoSummary } from 
 import { getCachedOrdens, listDrafts, type StoredDraft } from "../lib/offline";
 import type { SyncState } from "../lib/useSync";
 import { SyncBanner } from "../components/SyncBanner";
-import { answerColor, answerTint, colors, fonts } from "../theme";
+import { answerColor, answerTint, colors, fonts, shadow } from "../theme";
 
 const osVehicle = (o: OrdemServicoSummary): string => o.veiculoPlaca || o.veiculoChassi || "—";
 
@@ -178,7 +178,8 @@ const styles = StyleSheet.create({
     gap: 8,
     backgroundColor: colors.primary,
     borderRadius: 12,
-    paddingVertical: 13,
+    paddingVertical: 15,
+    ...shadow.card,
   },
   scanBtnText: { color: colors.primaryText, fontSize: 15, fontFamily: fonts.bold },
   list: { paddingBottom: 24 },
@@ -186,14 +187,15 @@ const styles = StyleSheet.create({
   muted: { color: colors.textMuted, fontSize: 14, fontFamily: fonts.body, textAlign: "center", paddingHorizontal: 24 },
   card: {
     backgroundColor: colors.surface,
-    borderRadius: 14,
+    borderRadius: 16,
     padding: 16,
     marginBottom: 12,
     borderWidth: 1,
     borderColor: colors.border,
     gap: 6,
+    ...shadow.card,
   },
-  cardPressed: { opacity: 0.6 },
+  cardPressed: { opacity: 0.7, transform: [{ scale: 0.99 }] },
   cardTop: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   plate: { fontSize: 19, fontFamily: fonts.bold, color: colors.text, letterSpacing: 1 },
   client: { fontSize: 15, fontFamily: fonts.semibold, color: colors.text },
