@@ -3,6 +3,8 @@ import * as Notifications from "expo-notifications";
 import type { OrdemServicoSummary } from "@inspev/schema";
 import { kvGet, kvSet } from "./db";
 import { getSession } from "./session";
+import Constants from "expo-constants";
+import { registerPushToken } from "./api";
 
 /**
  * Local notifications for the inspector's worklist (no remote push — that
@@ -80,7 +82,8 @@ export async function detectNewOrdens(ordens: OrdemServicoSummary[]): Promise<Or
     await kvSet(scopedKey("seen_init"), true);
     return [];
   }
-  if (fresh.length > 0 && (await canNotify())) {
+  // With server push active the server already announced these — no duplicate local alert.
+  if (fresh.length > 0 && !(await kvGet<boolean>(scopedKey("push_active"), false)) && (await canNotify())) {
     await ensureChannel();
     for (const o of fresh) {
       await Notifications.scheduleNotificationAsync({
@@ -152,5 +155,28 @@ export async function clearReminders(): Promise<void> {
     await kvSet(key, []);
   } catch {
     // best-effort
+  }
+}
+
+/**
+ * Registers this device for server push (Expo push service → Firebase Cloud
+ * Messaging on Android), so a new assignment reaches the phone even with the
+ * app closed. Requires the build to carry `google-services.json` and the FCM
+ * key on the Expo project; without them Expo can't mint a token and we quietly
+ * stay on local notifications.
+ */
+export async function registerForPush(): Promise<void> {
+  try {
+    if (!(await canNotify())) return;
+    await ensureChannel();
+    const projectId =
+      (Constants.expoConfig?.extra as { eas?: { projectId?: string } } | undefined)?.eas?.projectId ??
+      Constants.easConfig?.projectId;
+    const { data: token } = await Notifications.getExpoPushTokenAsync(projectId ? { projectId } : undefined);
+    await registerPushToken(token, Platform.OS === "ios" ? "ios" : "android");
+    await kvSet(scopedKey("push_active"), true);
+  } catch (e) {
+    await kvSet(scopedKey("push_active"), false).catch(() => {});
+    console.log("[push] not available:", e instanceof Error ? e.message : e);
   }
 }

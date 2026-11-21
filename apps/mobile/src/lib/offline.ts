@@ -76,7 +76,11 @@ export async function deleteCachedOrdem(id: string): Promise<void> {
 
 export async function getCachedOrdens(): Promise<OrdemServicoSummary[]> {
   const db = await getDb();
-  const rows = await db.getAllAsync<{ data: string }>("SELECT data FROM ordens");
+  // An OS already inspected on this phone is done, even if the server copy
+  // still says "atribuída" (not pushed yet, or a pull raced the push).
+  const rows = await db.getAllAsync<{ data: string }>(
+    "SELECT data FROM ordens WHERE id NOT IN (SELECT json_extract(data, '$.ordemServicoId') FROM responses WHERE json_extract(data, '$.ordemServicoId') IS NOT NULL)",
+  );
   return rows.map((r) => JSON.parse(r.data) as OrdemServicoSummary);
 }
 

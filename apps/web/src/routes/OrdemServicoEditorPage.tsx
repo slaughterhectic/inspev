@@ -1,3 +1,4 @@
+import { OsTimeline } from "@/components/OsTimeline";
 import { useEffect, useRef, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
@@ -514,6 +515,8 @@ export function OrdemServicoEditorPage({ mode }: { mode: "create" | "edit" }) {
           </div>
         </Card>
       )}
+
+      {mode === "edit" && id && <OsTimeline osId={id} />}
 
       <div className="fixed inset-x-0 bottom-0 z-20 border-t border-border/70 bg-background/85 backdrop-blur-md">
         <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:flex-nowrap sm:gap-4 sm:px-5">

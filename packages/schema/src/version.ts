@@ -7,7 +7,7 @@
  * endpoint). Clients and server compare the MAJOR component to decide whether
  * they can talk to each other — see `isSchemaCompatible`.
  */
-export const SCHEMA_VERSION = "1.3" as const;
+export const SCHEMA_VERSION = "1.4" as const;
 
 export function schemaMajor(version: string): number {
   return Number(version.split(".")[0]);

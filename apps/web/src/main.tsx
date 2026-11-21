@@ -9,6 +9,7 @@ import { RequireAuth, RoleAwareShell, HomeRoute } from "./App";
 import { RouteErrorBoundary } from "@/components/RouteErrorBoundary";
 import { LoginPage } from "./routes/LoginPage";
 import { OrdensServicoListPage } from "./routes/OrdensServicoListPage";
+import { AgendaPage } from "./routes/AgendaPage";
 import { OrdemServicoEditorPage } from "./routes/OrdemServicoEditorPage";
 import { ChecklistsListPage } from "./routes/ChecklistsListPage";
 import { ChecklistEditorPage } from "./routes/ChecklistEditorPage";
@@ -37,6 +38,7 @@ const router = createBrowserRouter([
           // Admin / back-office
           { path: "/", element: <HomeRoute /> },
           { path: "/ordens-servico", element: <OrdensServicoListPage /> },
+          { path: "/agenda", element: <AgendaPage /> },
           { path: "/ordens-servico/nova", element: <OrdemServicoEditorPage mode="create" /> },
           { path: "/ordens-servico/:id", element: <OrdemServicoEditorPage mode="edit" /> },
           { path: "/ordens-servico/:id/laudo", element: <LaudoPage /> },

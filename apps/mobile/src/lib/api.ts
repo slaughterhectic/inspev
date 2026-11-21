@@ -184,3 +184,15 @@ export async function uploadPhoto(
   }
   return PhotoUploadResult.parse(JSON.parse(res.body)).photoPath;
 }
+
+/** Registers the device's Expo push token so the server can push new work orders. */
+export async function registerPushToken(token: string, platform: "android" | "ios"): Promise<void> {
+  const { url, token: auth } = authContext();
+  const res = await fetch(`${url}/auth/push-token`, {
+    method: "POST",
+    headers: { ...baseHeaders, Authorization: `Bearer ${auth}`, "content-type": "application/json" },
+    body: JSON.stringify({ token, platform }),
+  });
+  if (res.status === 401) throw await unauthorized(res);
+  if (!res.ok) throw new Error(`push-token ${res.status}`);
+}

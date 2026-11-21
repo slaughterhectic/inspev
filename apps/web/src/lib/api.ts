@@ -30,6 +30,7 @@ import {
   NonConformitySummary,
   OrdemServico,
   OrdemServicoSummary,
+  OsEvent,
   PhotoUploadResult,
   Role,
   SCHEMA_VERSION,
@@ -303,6 +304,14 @@ export async function atribuirOrdem(id: string, input: AssignOrdemServico) {
 export async function deleteOrdem(id: string) {
   const res = await client["ordens-servico"][":id"].$delete({ param: { id } });
   await unwrapVoid(res);
+}
+export async function listOsEvents(id: string) {
+  const res = await client["ordens-servico"][":id"].events.$get({ param: { id } });
+  return unwrap(res, z.array(OsEvent));
+}
+export async function rescheduleOrdem(id: string, input: { agendadaPara: Date | null; inspetorId?: string }) {
+  const res = await client["ordens-servico"][":id"].reschedule.$post({ param: { id }, json: input });
+  return unwrap(res, OrdemServico);
 }
 /** Inspector-mode (web): my assigned queue. */
 export async function listAssignedOrdens() {

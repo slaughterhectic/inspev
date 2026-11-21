@@ -13,7 +13,8 @@
     "expandMenu": "Expand sidebar",
     "language": "Language",
     "home": "Home",
-    "appSubtitle": "Vehicle Inspection"
+    "appSubtitle": "Vehicle Inspection",
+    "agenda": "Schedule"
   },
   "common": {
     "save": "Save",
@@ -679,5 +680,31 @@
     "enabled": "Notifications on",
     "blocked": "Notifications blocked",
     "blockedHint": "Allow notifications for this site in your browser settings."
+  },
+  "agenda": {
+    "title": "Inspection schedule",
+    "subtitle": "Drag a work order to another day to reschedule, or to another inspector's row to reassign.",
+    "subtitleReadOnly": "This week's scheduled inspections, per inspector.",
+    "today": "Today",
+    "prevWeek": "Previous week",
+    "nextWeek": "Next week",
+    "inspector": "Inspector",
+    "unassigned": "Unassigned",
+    "unscheduled_one": "{{count}} unscheduled order",
+    "unscheduled_other": "{{count}} unscheduled orders",
+    "unscheduledHint": "drag onto a day (lands at 09:00)",
+    "cantUnassign": "To remove the inspector, edit the work order.",
+    "needsChecklist": "Set the work order's checklist before assigning an inspector.",
+    "moved": "{{os}} rescheduled to {{when}}"
+  },
+  "audit": {
+    "title": "History (audit trail)",
+    "subtitle": "Who did what and when — permanent record.",
+    "empty": "No events recorded.",
+    "actor": {
+      "usuario": "User",
+      "inspetor": "Inspector",
+      "sistema": "System"
+    }
   }
 }

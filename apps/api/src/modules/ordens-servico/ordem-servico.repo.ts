@@ -172,3 +172,13 @@ export async function deleteOrdem(id: string): Promise<boolean> {
   const deleted = await sql`delete from ordens_servico where id = ${id} returning id`;
   return deleted.length > 0;
 }
+
+/** Calendar move: only the scheduled time changes. */
+export async function setSchedule(id: string, agendadaPara: Date | null): Promise<OrdemServico | null> {
+  const sql = db();
+  const [ordem] = await sql`
+    update ordens_servico set agendada_para = ${agendadaPara}, updated_at = now()
+    where id = ${id}
+    returning ${sql.unsafe(OS_COLUMNS)}`;
+  return ordem ?? null;
+}

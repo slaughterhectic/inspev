@@ -1,5 +1,6 @@
 import { ValidationError, NotFoundError, ConflictError } from "../../platform/http";
 import type {
+  RescheduleOrdem,
   AssignOrdemServico,
   ClaimOrdemServico,
   NewOrdemServico,
@@ -8,6 +9,8 @@ import type {
   UpdateOrdemServico,
 } from "@inspev/schema";
 import * as repo from "./ordem-servico.repo";
+import { inspectorName, recordOsEvent, type Actor } from "../../platform/audit";
+import { osLabel, pushToInspector } from "../../platform/push";
 import { patchLaudoByOs } from "../laudo/laudo.repo";
 
 /** Copies the CRLV data typed on the OS form onto the OS's laudo (only fields sent). */
@@ -163,4 +166,77 @@ export async function claimOrdem(id: string, input: ClaimOrdemServico): Promise<
 export async function deleteOrdem(id: string): Promise<void> {
   const deleted = await repo.deleteOrdem(id);
   if (!deleted) throw new NotFoundError("Ordem de serviço");
+}
+
+// ---- Audit trail + push (called by the routes, which know the actor) ----
+
+type OsSnapshot = Pick<
+  OrdemServico,
+  "id" | "numero" | "status" | "inspetorId" | "agendadaPara" | "veiculoPlaca" | "veiculoChassi" | "clienteNome"
+>;
+
+const fmtWhen = (d: Date | null) =>
+  d ? new Date(d).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", dateStyle: "short", timeStyle: "short" }) : null;
+
+/**
+ * Records what changed between two states of an OS and pushes the inspector
+ * concerned. `before` null = just created. Field edits other than schedule /
+ * inspector collapse into one "editada" event.
+ */
+export async function auditOsChange(before: OsSnapshot | null, after: OsSnapshot, actor: Actor, opts: { edited?: boolean } = {}) {
+  const label = osLabel(after);
+  if (!before) {
+    await recordOsEvent(after.id, "criada", actor, { status: after.status });
+  } else if (opts.edited) {
+    await recordOsEvent(after.id, "editada", actor);
+  }
+
+  const beforeWhen = before?.agendadaPara ? new Date(before.agendadaPara).getTime() : null;
+  const afterWhen = after.agendadaPara ? new Date(after.agendadaPara).getTime() : null;
+  if (beforeWhen !== afterWhen && afterWhen != null) {
+    await recordOsEvent(after.id, beforeWhen == null ? "agendada" : "reagendada", actor, {
+      de: fmtWhen(before?.agendadaPara ?? null),
+      para: fmtWhen(after.agendadaPara),
+    });
+    if (before && before.inspetorId === after.inspetorId && after.inspetorId) {
+      pushToInspector(after.inspetorId, {
+        title: "Inspeção reagendada",
+        body: `${label} · ${fmtWhen(after.agendadaPara)}`,
+        data: { ordemServicoId: after.id, kind: "rescheduled" },
+      });
+    }
+  }
+
+  if ((before?.inspetorId ?? null) !== (after.inspetorId ?? null) && after.inspetorId) {
+    await recordOsEvent(after.id, before?.inspetorId ? "reatribuida" : "atribuida", actor, {
+      de: await inspectorName(before?.inspetorId),
+      para: await inspectorName(after.inspetorId),
+    });
+    if (after.status === "atribuida" || after.status === "em_inspecao") {
+      pushToInspector(after.inspetorId, {
+        title: "Nova ordem de serviço",
+        body: after.agendadaPara ? `${label} · ${fmtWhen(after.agendadaPara)}` : label,
+        data: { ordemServicoId: after.id, kind: "assigned" },
+      });
+    }
+  }
+}
+
+/**
+ * Calendar drag-and-drop: move to a new time and, optionally, to another
+ * inspector (a full reassignment, keeping the OS's checklist).
+ */
+export async function rescheduleOrdem(id: string, input: RescheduleOrdem): Promise<OrdemServico> {
+  const ordem = await repo.findOrdem(id);
+  if (!ordem) throw new NotFoundError("Ordem de serviço");
+  if (!OPEN_FOR_INSPECTION_STATUSES.has(ordem.status) && ordem.status !== "aberta" && ordem.status !== "rascunho") {
+    throw new ValidationError("Só é possível reagendar ordens ainda não inspecionadas.");
+  }
+  if (input.inspetorId && input.inspetorId !== ordem.inspetorId) {
+    if (!ordem.checklistTemplateId) throw new ValidationError("Defina o checklist da OS antes de atribuir um inspetor.");
+    await atribuirOrdem(id, { inspetorId: input.inspetorId, checklistTemplateId: ordem.checklistTemplateId });
+  }
+  const updated = await repo.setSchedule(id, input.agendadaPara);
+  if (!updated) throw new NotFoundError("Ordem de serviço");
+  return updated;
 }

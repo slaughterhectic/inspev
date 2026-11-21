@@ -1,3 +1,4 @@
+import { deletePushTokensFor } from "../../platform/push";
 import { config } from "../../platform/config";
 import { generateSecret, hashSecret } from "../../platform/tokens";
 import { NotFoundError, ValidationError } from "../../platform/http";
@@ -75,4 +76,5 @@ export async function revoke(inspectorId: string): Promise<void> {
   const inspector = await inspectorRepo.findInspector(inspectorId);
   if (!inspector) throw new NotFoundError("Inspector");
   await repo.revokeAccess(inspectorId);
+  await deletePushTokensFor(inspectorId);
 }

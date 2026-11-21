@@ -1,3 +1,4 @@
+import { OsTimeline } from "@/components/OsTimeline";
 import { SignatureCapture, SignatureView } from "@/components/SignatureCapture";
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
@@ -93,6 +94,7 @@ export function LaudoPage() {
 
       <LaudoForm osId={osId} initialLaudo={data.laudo} onSaved={reload} />
       <SignaturesCard osId={osId} view={data} onChanged={reload} />
+      {has("os.view") && <OsTimeline osId={osId} />}
 
       {data.response && (
         <Card className="p-6 space-y-4 border-border/80 bg-card">

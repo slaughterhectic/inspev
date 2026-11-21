@@ -147,9 +147,13 @@ export async function sync(opts: { onProgress?: (p: PushProgress) => void } = {}
   if (!(await isOnline())) return null;
   const me = await verifySession();
   await updateSessionInspector({ id: me.inspector.id, name: me.inspector.name, hasSignature: me.inspector.hasSignature }).catch(() => {});
+  // Push first, then pull: pulling first re-cached a just-submitted OS as
+  // still "atribuída" (the server hadn't received it yet), so it lingered in
+  // the queue until the next refresh.
+  const pushed = await syncUp(opts.onProgress);
   const newOrdens = await syncDown().catch((e) => {
     if (e instanceof UnauthorizedError) throw e;
     return [] as OrdemServicoSummary[];
   });
-  return { ...(await syncUp(opts.onProgress)), newOrdens };
+  return { ...pushed, newOrdens };
 }

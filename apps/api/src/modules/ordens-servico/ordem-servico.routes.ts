@@ -1,7 +1,8 @@
 import { Hono } from "hono";
 import { zValidator } from "@hono/zod-validator";
 import { z } from "zod";
-import { AssignOrdemServico, ClaimOrdemServico, NewOrdemServico, UpdateOrdemServico } from "@inspev/schema";
+import { AssignOrdemServico, ClaimOrdemServico, NewOrdemServico, RescheduleOrdem, UpdateOrdemServico } from "@inspev/schema";
+import { actorFrom, listOsEvents, recordOsEvent } from "../../platform/audit";
 import { requireSession, requirePermission } from "../../platform/session";
 import { deviceOrSessionAuth, resolveInspectorId } from "../../platform/dual-auth";
 import * as service from "./ordem-servico.service";
@@ -27,7 +28,9 @@ export const ordemServicoRoutes = new Hono()
     zValidator("json", ClaimOrdemServico.partial()),
     async (c) => {
       const inspetorId = c.req.valid("json").inspetorId ?? resolveInspectorId(c);
+      const before = await service.getOrdem(c.req.valid("param").id);
       const assigned = await service.claimOrdem(c.req.valid("param").id, { inspetorId });
+      if (before.inspetorId !== assigned.inspetorId) await recordOsEvent(assigned.id, "assumida", await actorFrom(c));
       return c.json(assigned);
     },
   )
@@ -39,6 +42,7 @@ export const ordemServicoRoutes = new Hono()
     zValidator("json", NewOrdemServico),
     async (c) => {
       const created = await service.createOrdem(c.req.valid("json"));
+      await service.auditOsChange(null, created, await actorFrom(c));
       return c.json(created, 201);
     },
   )
@@ -52,7 +56,9 @@ export const ordemServicoRoutes = new Hono()
     zValidator("param", idParam),
     zValidator("json", UpdateOrdemServico),
     async (c) => {
+      const before = await service.getOrdem(c.req.valid("param").id);
       const updated = await service.updateOrdem(c.req.valid("param").id, c.req.valid("json"));
+      await service.auditOsChange(before, updated, await actorFrom(c), { edited: true });
       return c.json(updated);
     },
   )
@@ -63,8 +69,26 @@ export const ordemServicoRoutes = new Hono()
     zValidator("param", idParam),
     zValidator("json", AssignOrdemServico),
     async (c) => {
+      const before = await service.getOrdem(c.req.valid("param").id);
       const assigned = await service.atribuirOrdem(c.req.valid("param").id, c.req.valid("json"));
+      await service.auditOsChange(before, assigned, await actorFrom(c));
       return c.json(assigned);
+    },
+  )
+  .get("/:id/events", requireSession, requirePermission("os.view"), zValidator("param", idParam), async (c) => {
+    return c.json(await listOsEvents(c.req.valid("param").id));
+  })
+  .post(
+    "/:id/reschedule",
+    requireSession,
+    requirePermission("os.assign"),
+    zValidator("param", idParam),
+    zValidator("json", RescheduleOrdem),
+    async (c) => {
+      const before = await service.getOrdem(c.req.valid("param").id);
+      const updated = await service.rescheduleOrdem(c.req.valid("param").id, c.req.valid("json"));
+      await service.auditOsChange(before, updated, await actorFrom(c));
+      return c.json(updated);
     },
   )
   .delete(

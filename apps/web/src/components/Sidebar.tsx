@@ -3,6 +3,7 @@ import { Link, NavLink } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import {
   LayoutDashboard,
+  CalendarDays,
   ClipboardList,
   ListChecks,
   Award,
@@ -32,6 +33,7 @@ type NavItemDef = {
 const NAV_ITEMS: NavItemDef[] = [
   { to: "/", end: true, key: "nav.dashboard", icon: LayoutDashboard },
   { to: "/ordens-servico", key: "nav.workOrders", icon: ClipboardList, permission: "os.view" },
+  { to: "/agenda", key: "nav.agenda", icon: CalendarDays, permission: "os.view" },
   { to: "/checklists", key: "nav.checklists", icon: ListChecks, permission: "templates.view" },
   { to: "/certificados", key: "nav.certificates", icon: Award, permission: "certificates.view" },
   { to: "/nao-conformidades", key: "nav.nonconformities", icon: AlertTriangle, permission: "nonconformities.view" },

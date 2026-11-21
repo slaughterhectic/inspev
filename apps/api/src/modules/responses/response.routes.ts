@@ -1,3 +1,4 @@
+import { actorFrom, recordOsEvent } from "../../platform/audit";
 import { Hono } from "hono";
 import { zValidator } from "@hono/zod-validator";
 import { z } from "zod";
@@ -39,7 +40,15 @@ export const responseRoutes = new Hono()
     return c.json(await service.listResponses(c.req.valid("query")));
   })
   .post("/", deviceOrSessionAuth, zValidator("json", NewChecklistResponse, zHook), async (c) => {
-    const { response, created } = await service.ingestResponse(c.req.valid("json"), resolveInspectorId(c));
+    const input = c.req.valid("json");
+    const { response, created } = await service.ingestResponse(input, resolveInspectorId(c));
+    if (created && response.ordemServicoId) {
+      await recordOsEvent(response.ordemServicoId, "inspecao_enviada", await actorFrom(c), {
+        resultado: input.answers.some((a) => a.value === "nao_conforme") ? "reprovada" : "aprovada",
+        itens: input.answers.length,
+        assinatura: input.inspectorSignature ? "desenhada no aparelho" : "cadastrada / ausente",
+      });
+    }
     return c.json(response, created ? 201 : 200);
   })
   .put(

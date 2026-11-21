@@ -13,7 +13,8 @@
     "expandMenu": "Expandir menu",
     "language": "Idioma",
     "home": "Início",
-    "appSubtitle": "Inspeção Veicular"
+    "appSubtitle": "Inspeção Veicular",
+    "agenda": "Agenda"
   },
   "common": {
     "save": "Salvar",
@@ -679,5 +680,31 @@
     "enabled": "Notificações ativas",
     "blocked": "Notificações bloqueadas",
     "blockedHint": "Libere as notificações nas configurações do navegador para este site."
+  },
+  "agenda": {
+    "title": "Agenda de inspeções",
+    "subtitle": "Arraste uma OS para outro dia para reagendar, ou para a linha de outro inspetor para reatribuir.",
+    "subtitleReadOnly": "Inspeções agendadas da semana, por inspetor.",
+    "today": "Hoje",
+    "prevWeek": "Semana anterior",
+    "nextWeek": "Próxima semana",
+    "inspector": "Inspetor",
+    "unassigned": "Sem inspetor",
+    "unscheduled_one": "{{count}} OS sem agendamento",
+    "unscheduled_other": "{{count}} OS sem agendamento",
+    "unscheduledHint": "arraste para um dia (entra às 09:00)",
+    "cantUnassign": "Para remover o inspetor, edite a OS.",
+    "needsChecklist": "Defina o checklist da OS antes de atribuir um inspetor.",
+    "moved": "{{os}} reagendada para {{when}}"
+  },
+  "audit": {
+    "title": "Histórico (auditoria)",
+    "subtitle": "Quem fez o quê e quando — registro permanente.",
+    "empty": "Nenhum evento registrado.",
+    "actor": {
+      "usuario": "Usuário",
+      "inspetor": "Inspetor",
+      "sistema": "Sistema"
+    }
   }
 }

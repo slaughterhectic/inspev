@@ -4,7 +4,7 @@ import { UnauthorizedError, type AuthFailure } from "./api";
 import { countPendingResponses } from "./offline";
 import { isOnline, refreshWorklist, sync, type SyncResult } from "./sync";
 import { subscribeLive } from "./live";
-import { ensureNotificationPermission } from "./notifications";
+import { ensureNotificationPermission, registerForPush } from "./notifications";
 import { useDialog } from "../components/ui/AppDialog";
 import type { OrdemServicoSummary } from "@inspev/schema";
 
@@ -52,7 +52,9 @@ export function useSync(onUnauthorized?: (reason: AuthFailure) => void): SyncSta
 
   // Ask once for notification permission (new-OS alerts and schedule reminders).
   useEffect(() => {
-    void ensureNotificationPermission().catch(() => {});
+    void ensureNotificationPermission()
+      .then((ok) => (ok ? registerForPush() : undefined))
+      .catch(() => {});
   }, []);
 
   const refresh = useCallback(async () => {
