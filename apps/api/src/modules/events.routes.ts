@@ -2,16 +2,26 @@ import { Hono } from "hono";
 import { streamSSE } from "hono/streaming";
 import { HTTPException } from "hono/http-exception";
 import { getSession } from "./users/users.repo";
+import { authenticate as authenticateDevice } from "./auth/auth.service";
 import { subscribeChanges, type ChangeEvent } from "../platform/events";
 
 /**
- * Server-Sent Events stream of data changes for the web dashboard. EventSource
- * can't send custom headers, so the session token rides in `?token=`; it's the
- * same opaque token, validated the same way as `requireSession`.
+ * Server-Sent Events stream of data changes. Web: EventSource can't send
+ * custom headers, so the session token rides in `?token=` (validated like
+ * `requireSession`). Mobile: the paired device sends its token as
+ * `Authorization: Bearer` (validated like `deviceAuth`). Events carry only
+ * resource names, never data — each client refetches what it's allowed to see.
  */
+async function authorized(webToken: string | undefined, authHeader: string | undefined): Promise<boolean> {
+  if (webToken) return Boolean(await getSession(webToken));
+  const bearer = authHeader?.startsWith("Bearer ") ? authHeader.slice(7).trim() : "";
+  return bearer ? (await authenticateDevice(bearer)).ok : false;
+}
+
 export const eventRoutes = new Hono().get("/", async (c) => {
-  const token = c.req.query("token");
-  if (!token || !(await getSession(token))) throw new HTTPException(401, { message: "Invalid or expired session" });
+  if (!(await authorized(c.req.query("token"), c.req.header("Authorization")))) {
+    throw new HTTPException(401, { message: "Invalid or expired session" });
+  }
 
   return streamSSE(c, async (stream) => {
     const queue: ChangeEvent[] = [];

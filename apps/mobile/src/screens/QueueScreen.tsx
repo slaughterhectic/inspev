@@ -34,7 +34,7 @@ export function QueueScreen({
   const [ordens, setOrdens] = useState<OrdemServicoSummary[]>([]);
   const [drafts, setDrafts] = useState<StoredDraft[]>([]);
   const [loading, setLoading] = useState(true);
-  const { pending, online, syncing, lastResult, runSync } = sync;
+  const { pending, online, syncing, lastResult, runSync, live, worklistVersion } = sync;
 
   const loadCached = useCallback(async () => {
     setOrdens(await getCachedOrdens());
@@ -57,10 +57,10 @@ export function QueueScreen({
     void loadCached();
   }, [loadCached]);
 
-  // A finished sync may have refreshed the worklist — reload it.
+  // A finished sync (manual or live push) may have refreshed the worklist — reload it.
   useEffect(() => {
     if (!syncing) void loadCached();
-  }, [syncing, loadCached]);
+  }, [syncing, worklistVersion, loadCached]);
 
   const draftByOs = new Map(drafts.map((d) => [d.draft.ordemServicoId, d.draft.id]));
 
@@ -68,7 +68,13 @@ export function QueueScreen({
     <SafeAreaView style={styles.screen} edges={["top", "left", "right"]}>
       <StatusBar style="light" />
       <View style={styles.header}>
-        <Text style={styles.title}>Minhas OS</Text>
+        <View style={styles.titleRow}>
+          <Text style={styles.title}>Minhas OS</Text>
+          <View style={[styles.livePill, live ? styles.livePillOn : null]}>
+            <View style={[styles.liveDot, { backgroundColor: live ? answerColor.conforme : colors.textFaint }]} />
+            <Text style={[styles.liveText, live ? { color: answerColor.conforme } : null]}>{live ? "Ao vivo" : "Offline"}</Text>
+          </View>
+        </View>
         <Pressable style={styles.account} onPress={confirmSignOut} hitSlop={8}>
           <Text style={styles.accountName} numberOfLines={1}>
             {inspector.name}
@@ -157,6 +163,11 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   title: { fontSize: 28, fontFamily: fonts.display, color: colors.text },
+  titleRow: { flexDirection: "row", alignItems: "center", gap: 10 },
+  livePill: { flexDirection: "row", alignItems: "center", gap: 5, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999, borderWidth: 1, borderColor: colors.border },
+  livePillOn: { borderColor: answerTint.conforme, backgroundColor: answerTint.conforme },
+  liveDot: { width: 7, height: 7, borderRadius: 4 },
+  liveText: { fontSize: 11, fontFamily: fonts.semibold, color: colors.textFaint },
   account: {
     flexDirection: "row",
     alignItems: "center",

@@ -4,6 +4,7 @@ import { fetchAssignedOrdens, fetchTemplate, submitResponse, uploadPhoto, verify
 import {
   cacheAssignedOrdens,
   cacheTemplate,
+  getCachedTemplate,
   listPendingResponses,
   markResponseSynced,
   type LocalResponse,
@@ -29,6 +30,20 @@ export async function syncDown(): Promise<void> {
   const templateIds = [...new Set(ordens.map((o) => o.checklistTemplateId).filter((id): id is string => Boolean(id)))];
   for (const id of templateIds) {
     await cacheTemplate(await fetchTemplate(id));
+  }
+}
+
+/**
+ * Live-update refresh (triggered by the server's change stream): pull the
+ * worklist, but download only checklists not cached yet — a full `syncDown`
+ * on open/pull-to-refresh still refreshes the cached ones.
+ */
+export async function refreshWorklist(): Promise<void> {
+  const ordens = await fetchAssignedOrdens();
+  await cacheAssignedOrdens(ordens);
+  const templateIds = [...new Set(ordens.map((o) => o.checklistTemplateId).filter((id): id is string => Boolean(id)))];
+  for (const id of templateIds) {
+    if (!(await getCachedTemplate(id))) await cacheTemplate(await fetchTemplate(id));
   }
 }
 
