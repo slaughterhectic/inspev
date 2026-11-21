@@ -1,39 +1,52 @@
 import type { AnswerValue } from "@inspev/schema";
 
-// Same design language as apps/web (Linear's own published dark tokens — warm
-// near-black, hairline borders, one restrained indigo accent — not the stock
-// "navy + cyan" AI-dashboard look). Kept in sync by hand: RN can't read the
-// web app's CSS custom properties, so these are the same hex/hsl values
-// transcribed, in RN's comma hsl() syntax where a token used hsl() on web.
-export const colors = {
-  bg: "#08090a",
-  surface: "#16171c",
-  surfaceAlt: "#1e1f25",
-  surfaceRaised: "#26272e",
-  border: "rgba(255, 255, 255, 0.08)",
-  borderStrong: "rgba(255, 255, 255, 0.14)",
-  text: "#f7f8f8",
-  textMuted: "#9ca3af",
-  textFaint: "#6b7280",
-  primary: "#5e6ad2",
-  primaryMuted: "rgba(94, 106, 210, 0.14)",
-  primaryText: "#ffffff",
+// INSPEV brand: the logo's red (#C44A3A), its green check (#1FA01F) and the
+// charcoal/gray gear, on a clean light surface — the logo is designed on white,
+// so the app reads as INSPEV instead of a generic dark dashboard. Brand red is
+// reserved for chrome and primary actions; the "Reprovado" verdict uses a
+// deeper crimson and always carries its R label, so the two never get confused.
+export const brand = {
+  red: "#C44A3A",
+  redDark: "#A33A2C",
+  green: "#1FA01F",
+  charcoal: "#2B2F36",
+  gray: "#8A9099",
 };
+
+export const colors = {
+  bg: "#F4F5F7",
+  surface: "#FFFFFF",
+  surfaceAlt: "#EEF0F3",
+  surfaceRaised: "#E6E9ED",
+  border: "#E2E5EA",
+  borderStrong: "#CDD2D9",
+  text: "#1C1F24",
+  textMuted: "#5F6672",
+  textFaint: "#9AA1AB",
+  primary: brand.red,
+  primaryMuted: "rgba(196, 74, 58, 0.10)",
+  primaryText: "#FFFFFF",
+  /** Scrim behind dialogs/overlays. */
+  scrim: "rgba(20, 22, 26, 0.55)",
+};
+
+/** Status-bar content colour for the light theme (camera screens override to light). */
+export const statusBarStyle = "dark" as const;
 
 export const radius = { sm: 6, md: 10, lg: 12, xl: 16 };
 
-// Deliberately subtle — never a glow, matching web's "barely there" shadows.
+// Soft, neutral elevation suited to a light surface.
 export const shadow = {
   card: {
-    shadowColor: "#000",
-    shadowOpacity: 0.3,
-    shadowRadius: 10,
-    shadowOffset: { width: 0, height: 4 },
-    elevation: 3,
+    shadowColor: "#1C1F24",
+    shadowOpacity: 0.06,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 2 },
+    elevation: 2,
   },
   lift: {
-    shadowColor: "#000",
-    shadowOpacity: 0.4,
+    shadowColor: "#1C1F24",
+    shadowOpacity: 0.14,
     shadowRadius: 18,
     shadowOffset: { width: 0, height: 8 },
     elevation: 6,
@@ -49,20 +62,19 @@ export const fonts = {
   bold: "Manrope_700Bold",
 };
 
-// Same hues as web's --conforme/--atencao/--nao-conforme/--nao-se-aplica.
 export const answerColor: Record<AnswerValue, string> = {
-  conforme: "hsl(152, 48%, 42%)",
-  atencao: "hsl(36, 78%, 50%)",
-  nao_conforme: "hsl(4, 62%, 52%)",
+  conforme: "#1E9A3E",
+  atencao: "#D4870B",
+  // Deeper, cooler crimson than brand red so "Reprovado" never reads as a button.
+  nao_conforme: "#A3172D",
   // Off the severity scale — neutral slate so it reads as "not judged".
-  nao_se_aplica: "#6b7280",
+  nao_se_aplica: "#6B7280",
 };
 
-/** Soft tint behind an unselected answer option, so each option carries its
- * color as a hint before being picked. */
+/** Soft tint behind an unselected answer option / status chip. */
 export const answerTint: Record<AnswerValue, string> = {
-  conforme: "hsla(152, 48%, 42%, 0.14)",
-  atencao: "hsla(36, 78%, 50%, 0.14)",
-  nao_conforme: "hsla(4, 62%, 52%, 0.14)",
-  nao_se_aplica: "rgba(107, 114, 128, 0.14)",
+  conforme: "rgba(30, 154, 62, 0.12)",
+  atencao: "rgba(212, 135, 11, 0.14)",
+  nao_conforme: "rgba(163, 23, 45, 0.10)",
+  nao_se_aplica: "rgba(107, 114, 128, 0.12)",
 };

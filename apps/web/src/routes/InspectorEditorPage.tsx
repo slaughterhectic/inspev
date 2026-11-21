@@ -1,3 +1,7 @@
+import { SignatureCapture, SignatureView } from "@/components/SignatureCapture";
+import { getInspectorSignature, setInspectorSignature, deleteInspectorSignature } from "@/lib/api";
+import { Signature } from "lucide-react";
+import type { SignatureDrawing } from "@inspev/schema";
 import { useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
@@ -42,6 +46,15 @@ export function InspectorEditorPage({ mode }: { mode: "create" | "edit" }) {
   const [cpf, setCpf] = useState("");
   const [email, setEmail] = useState("");
   const [isResponsavelTecnico, setIsResponsavelTecnico] = useState(false);
+  // Signature on file: loaded for an existing inspector; for a new one it's held
+  // here and saved right after the inspector is created.
+  const [signature, setSignature] = useState<SignatureDrawing | null>(null);
+  const [signatureDirty, setSignatureDirty] = useState(false);
+  const [capturing, setCapturing] = useState(false);
+  useEffect(() => {
+    if (mode === "edit" && id) void getInspectorSignature(id).then((s) => !signatureDirty && setSignature(s)).catch(() => {});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mode, id]);
   const [saving, setSaving] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const { errors, validate, clear, setFieldError } = useFieldErrors();
@@ -71,10 +84,15 @@ export function InspectorEditorPage({ mode }: { mode: "create" | "edit" }) {
 
     setSaving(true);
     try {
+      let inspectorId = id;
       if (mode === "edit" && id) {
         await updateInspector(id, data);
       } else {
-        await createInspector(data);
+        inspectorId = (await createInspector(data)).id;
+      }
+      if (signatureDirty && inspectorId) {
+        if (signature) await setInspectorSignature(inspectorId, signature);
+        else await deleteInspectorSignature(inspectorId);
       }
       navigate("/inspetores");
     } catch (err) {
@@ -180,6 +198,50 @@ export function InspectorEditorPage({ mode }: { mode: "create" | "edit" }) {
           </div>
           <Switch id="rt" checked={isResponsavelTecnico} onCheckedChange={setIsResponsavelTecnico} aria-label={t("inspectors.technicalLead")} />
         </div>
+      </Card>
+
+      <Card className="space-y-4 p-6">
+        <div className="flex items-start gap-3">
+          <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground">
+            <Signature className="size-[18px]" />
+          </div>
+          <div className="space-y-0.5">
+            <h2 className="text-lg font-semibold leading-tight">{t("signature.onFileTitle")}</h2>
+            <p className="text-sm text-muted-foreground">
+              {isResponsavelTecnico ? t("signature.onFileHintRt") : t("signature.onFileHint")}
+            </p>
+          </div>
+        </div>
+        {capturing ? (
+          <SignatureCapture
+            confirmLabel={t("signature.useThis")}
+            onCancel={() => setCapturing(false)}
+            onConfirm={(d) => {
+              setSignature(d);
+              setSignatureDirty(true);
+              setCapturing(false);
+            }}
+          />
+        ) : signature ? (
+          <div className="flex flex-wrap items-center gap-3">
+            <SignatureView sig={signature} className="w-72" />
+            <div className="flex gap-2">
+              <Button type="button" variant="outline" size="sm" onClick={() => setCapturing(true)}>{t("signature.replace")}</Button>
+              <Button type="button" variant="ghost" size="sm" className="text-destructive" onClick={() => { setSignature(null); setSignatureDirty(true); }}>
+                {t("signature.remove")}
+              </Button>
+            </div>
+            {signatureDirty && <p className="w-full text-xs text-atencao">{t("signature.unsaved")}</p>}
+          </div>
+        ) : (
+          <div className="flex flex-wrap items-center gap-3">
+            <Button type="button" variant="outline" onClick={() => setCapturing(true)}>
+              <Signature className="size-4" />
+              {t("signature.add")}
+            </Button>
+            {signatureDirty && <p className="text-xs text-atencao">{t("signature.unsaved")}</p>}
+          </div>
+        )}
       </Card>
 
       {mode === "edit" && id ? (

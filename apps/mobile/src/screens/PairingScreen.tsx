@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Image, Pressable, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { StatusBar } from "expo-status-bar";
 import { CameraView, useCameraPermissions } from "expo-camera";
@@ -62,9 +62,10 @@ export function PairingScreen({
 
   return (
     <SafeAreaView style={styles.screen}>
-      <StatusBar style="light" />
+      <StatusBar style="dark" />
 
       <View style={styles.header}>
+        <Image source={require("../../assets/logo.jpg")} style={styles.logo} resizeMode="contain" />
         <Text style={styles.title}>Acesso do inspetor</Text>
         <Text style={styles.subtitle}>
           Aponte a câmera para o QR Code de acesso gerado no painel.
@@ -140,6 +141,7 @@ export function PairingScreen({
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg, paddingHorizontal: 24 },
   header: { paddingTop: 24, gap: 8 },
+  logo: { width: 190, height: 52, marginBottom: 12 },
   notice: {
     flexDirection: "row",
     alignItems: "flex-start",
@@ -178,11 +180,11 @@ const styles = StyleSheet.create({
     gap: 12,
     backgroundColor: "rgba(0, 0, 0, 0.72)",
   },
-  overlayText: { color: colors.text, fontSize: 15, fontFamily: fonts.semibold },
+  overlayText: { color: "#FFFFFF", fontSize: 15, fontFamily: fonts.semibold },
   permission: { flex: 1, alignItems: "center", justifyContent: "center", gap: 14, padding: 24 },
   permissionText: { color: colors.textMuted, fontSize: 14, fontFamily: fonts.body, textAlign: "center", lineHeight: 20 },
   footer: { flex: 1, justifyContent: "center", alignItems: "center", gap: 14 },
-  error: { color: "hsl(4, 72%, 65%)", fontSize: 14, fontFamily: fonts.medium, textAlign: "center" },
+  error: { color: answerColor.nao_conforme, fontSize: 14, fontFamily: fonts.medium, textAlign: "center" },
   muted: { color: colors.textFaint, fontSize: 13, fontFamily: fonts.body, textAlign: "center", lineHeight: 19 },
   button: {
     backgroundColor: colors.primary,

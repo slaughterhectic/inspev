@@ -1,2 +1,2 @@
 export { responseRoutes } from "./response.routes";
-export { findResponse, findTemplateSnapshot } from "./response.repo";
+export { findResponse, findTemplateSnapshot, findInspectorSignature } from "./response.repo";

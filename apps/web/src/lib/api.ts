@@ -36,6 +36,7 @@ import {
   SCHEMA_VERSION_HEADER,
   SESSION_HEADER,
   SessionInfo,
+  type SignatureDrawing,
   UpdateChecklistTemplate,
   UpdateGovSubmission,
   UpdateInspector,
@@ -209,6 +210,23 @@ export async function deleteInspector(id: string) {
   const res = await client.inspectors[":id"].$delete({ param: { id } });
   await unwrapVoid(res);
 }
+export async function getInspectorSignature(id: string): Promise<SignatureDrawing | null> {
+  const res = await client.inspectors[":id"].signature.$get({ param: { id } });
+  const body = await unwrap(res, z.object({ signature: z.unknown() }));
+  return (body.signature as SignatureDrawing | null) ?? null;
+}
+export async function setInspectorSignature(id: string, sig: SignatureDrawing) {
+  const res = await client.inspectors[":id"].signature.$put({ param: { id }, json: sig });
+  await unwrapVoid(res);
+}
+export async function deleteInspectorSignature(id: string) {
+  const res = await client.inspectors[":id"].signature.$delete({ param: { id } });
+  await unwrapVoid(res);
+}
+export async function signLaudoAsRt(osId: string, inspectorId: string): Promise<LaudoView> {
+  const res = await client.laudos[":osId"].signature.rt[":inspectorId"].$post({ param: { osId, inspectorId } });
+  return unwrap<LaudoView>(res, LaudoView);
+}
 export async function createEnrollment(id: string) {
   const res = await client.inspectors[":id"].enrollment.$post({ param: { id } });
   return unwrap(res, EnrollmentTicket);
@@ -247,6 +265,13 @@ export async function importLibraryTemplate(key: string) {
 export async function importAllLibraryTemplates() {
   const res = await client.checklists.library["import-all"].$post();
   return unwrap(res, z.object({ created: z.number() }));
+}
+export function fetchChecklistPdfBlobUrl(id: string) {
+  return fetchAuthedBlobUrl(`/checklists/${id}/pdf`);
+}
+export async function duplicateChecklist(id: string) {
+  const res = await client.checklists[":id"].duplicate.$post({ param: { id } });
+  return unwrap(res, ChecklistTemplate);
 }
 export async function deleteChecklist(id: string) {
   const res = await client.checklists[":id"].$delete({ param: { id } });
@@ -339,6 +364,14 @@ export async function getLaudo(osId: string): Promise<LaudoView> {
 }
 export async function saveLaudo(osId: string, input: UpsertOrdemServicoLaudo): Promise<LaudoView> {
   const res = await client.laudos[":osId"].$put({ param: { osId }, json: input });
+  return unwrap<LaudoView>(res, LaudoView);
+}
+export async function signLaudo(osId: string, drawing: SignatureDrawing): Promise<LaudoView> {
+  const res = await client.laudos[":osId"].signature.$put({ param: { osId }, json: drawing });
+  return unwrap<LaudoView>(res, LaudoView);
+}
+export async function clearLaudoSignature(osId: string): Promise<LaudoView> {
+  const res = await client.laudos[":osId"].signature.$delete({ param: { osId } });
   return unwrap<LaudoView>(res, LaudoView);
 }
 export function fetchLaudoPdfBlobUrl(osId: string) {

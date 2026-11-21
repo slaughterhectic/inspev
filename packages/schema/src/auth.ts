@@ -17,6 +17,8 @@ import { Id, Timestamp } from "./common";
 export const InspectorIdentity = z.object({
   id: Id,
   name: z.string(),
+  /** The admin registered a signature for this inspector (the app may use it instead of drawing). */
+  hasSignature: z.boolean().optional().default(false),
 });
 export type InspectorIdentity = z.infer<typeof InspectorIdentity>;
 

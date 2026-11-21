@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { ActivityIndicator, Alert, FlatList, Pressable, RefreshControl, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, FlatList, Image, Pressable, RefreshControl, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { StatusBar } from "expo-status-bar";
 import { Ionicons } from "@expo/vector-icons";
@@ -8,6 +8,9 @@ import { getCachedOrdens, listDrafts, type StoredDraft } from "../lib/offline";
 import type { SyncState } from "../lib/useSync";
 import { SyncBanner } from "../components/SyncBanner";
 import { answerColor, answerTint, colors, fonts, shadow } from "../theme";
+import { useDialog } from "../components/ui/AppDialog";
+import { ScheduleBadge } from "../components/ScheduleBadge";
+import { sortBySchedule, useNow } from "../lib/schedule";
 
 const osVehicle = (o: OrdemServicoSummary): string => o.veiculoPlaca || o.veiculoChassi || "—";
 
@@ -35,22 +38,23 @@ export function QueueScreen({
   const [drafts, setDrafts] = useState<StoredDraft[]>([]);
   const [loading, setLoading] = useState(true);
   const { pending, online, syncing, lastResult, runSync, live, worklistVersion } = sync;
+  const dialog = useDialog();
+  const now = useNow(30_000);
 
   const loadCached = useCallback(async () => {
-    setOrdens(await getCachedOrdens());
+    setOrdens(sortBySchedule(await getCachedOrdens()));
     setDrafts(await listDrafts());
     setLoading(false);
   }, []);
 
-  function confirmSignOut() {
-    Alert.alert(
-      "Sair do app?",
-      "As inspeções pendentes continuam salvas e serão enviadas quando você parear novamente.",
-      [
-        { text: "Cancelar", style: "cancel" },
-        { text: "Sair", style: "destructive", onPress: onSignOut },
-      ],
-    );
+  async function confirmSignOut() {
+    const ok = await dialog.confirm({
+      title: "Sair do app?",
+      message: "As inspeções pendentes continuam salvas e serão enviadas quando você parear novamente.",
+      confirmLabel: "Sair",
+      destructive: true,
+    });
+    if (ok) onSignOut();
   }
 
   useEffect(() => {
@@ -66,7 +70,16 @@ export function QueueScreen({
 
   return (
     <SafeAreaView style={styles.screen} edges={["top", "left", "right"]}>
-      <StatusBar style="light" />
+      <StatusBar style="dark" />
+      <View style={styles.brandRow}>
+        <Image source={require("../../assets/logo.jpg")} style={styles.logo} resizeMode="contain" />
+        <Pressable style={styles.account} onPress={confirmSignOut} hitSlop={8}>
+          <Text style={styles.accountName} numberOfLines={1}>
+            {inspector.name}
+          </Text>
+          <Ionicons name="log-out-outline" size={18} color={colors.textMuted} />
+        </Pressable>
+      </View>
       <View style={styles.header}>
         <View style={styles.titleRow}>
           <Text style={styles.title}>Minhas OS</Text>
@@ -75,12 +88,7 @@ export function QueueScreen({
             <Text style={[styles.liveText, live ? { color: answerColor.conforme } : null]}>{live ? "Ao vivo" : "Offline"}</Text>
           </View>
         </View>
-        <Pressable style={styles.account} onPress={confirmSignOut} hitSlop={8}>
-          <Text style={styles.accountName} numberOfLines={1}>
-            {inspector.name}
-          </Text>
-          <Ionicons name="log-out-outline" size={18} color={colors.textMuted} />
-        </Pressable>
+        <Text style={styles.count}>{ordens.length} {ordens.length === 1 ? "OS" : "OS"}</Text>
       </View>
 
       <View style={styles.actionsRow}>
@@ -126,6 +134,7 @@ export function QueueScreen({
                 <Text style={styles.client} numberOfLines={1}>
                   {item.clienteNome}
                 </Text>
+                <ScheduleBadge agendadaPara={item.agendadaPara} now={now} />
                 <View style={styles.metaRow}>
                   <Text style={styles.meta}>{SERVICE_TYPE_LABELS[item.tipoServico]}</Text>
                   {item.checklistNome && (
@@ -154,11 +163,14 @@ export function QueueScreen({
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg, paddingHorizontal: 16 },
+  brandRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingTop: 10, gap: 12 },
+  logo: { width: 132, height: 36 },
+  count: { color: colors.textMuted, fontSize: 13, fontFamily: fonts.semibold },
   header: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    paddingTop: 16,
+    paddingTop: 12,
     paddingBottom: 8,
     gap: 12,
   },

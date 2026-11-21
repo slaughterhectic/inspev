@@ -67,7 +67,7 @@ export function ScanOsScreen({
 
   return (
     <SafeAreaView style={styles.screen}>
-      <StatusBar style="light" />
+      <StatusBar style="dark" />
 
       <View style={styles.header}>
         <Pressable onPress={onClose} hitSlop={12}>
@@ -164,7 +164,7 @@ const styles = StyleSheet.create({
     gap: 12,
     backgroundColor: "rgba(0, 0, 0, 0.72)",
   },
-  overlayText: { color: colors.text, fontSize: 15, fontFamily: fonts.semibold },
+  overlayText: { color: "#FFFFFF", fontSize: 15, fontFamily: fonts.semibold },
   permission: { flex: 1, alignItems: "center", justifyContent: "center", gap: 14, padding: 24 },
   permissionText: { color: colors.textMuted, fontSize: 14, fontFamily: fonts.body, textAlign: "center", lineHeight: 20 },
   footer: { flex: 1, justifyContent: "center", alignItems: "center", gap: 14, paddingBottom: 24 },

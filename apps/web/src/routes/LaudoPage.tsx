@@ -1,3 +1,4 @@
+import { SignatureCapture, SignatureView } from "@/components/SignatureCapture";
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
@@ -11,7 +12,7 @@ import {
   VEHICLE_REGISTRATION_KEYS,
   type VehicleRegistration,
 } from "@inspev/schema";
-import { getLaudo, issueCertificate, fetchLaudoPdfBlobUrl, fetchCertificatePdfBlobUrl, saveLaudo, listInspectors } from "@/lib/api";
+import { clearLaudoSignature, signLaudo, signLaudoAsRt, getLaudo, issueCertificate, fetchLaudoPdfBlobUrl, fetchCertificatePdfBlobUrl, saveLaudo, listInspectors } from "@/lib/api";
 import { useAsync } from "@/hooks/useAsync";
 import { VehicleRegistrationFields } from "@/components/VehicleRegistrationFields";
 import { useSession } from "@/lib/session";
@@ -91,6 +92,7 @@ export function LaudoPage() {
       </div>
 
       <LaudoForm osId={osId} initialLaudo={data.laudo} onSaved={reload} />
+      <SignaturesCard osId={osId} view={data} onChanged={reload} />
 
       {data.response && (
         <Card className="p-6 space-y-4 border-border/80 bg-card">
@@ -415,6 +417,112 @@ function CertificatesCard({ view, onIssued }: { view: LaudoView; onIssued: () =>
           </div>
         )}
         {error && <p className="text-sm text-destructive">{error}</p>}
+      </CardContent>
+    </Card>
+  );
+}
+
+/**
+ * Who signs the laudo: the inspector (drawn on the phone at submit, or their
+ * signature on file) and the Responsável Técnico — with the RT's signature on
+ * file in one click, or drawn here by the logged-in user.
+ */
+function SignaturesCard({ osId, view, onChanged }: { osId: string; view: LaudoView; onChanged: () => void }) {
+  const { t } = useTranslation();
+  const { has } = useSession();
+  const canEdit = has("laudos.edit");
+  const inspectorsQ = useAsync(listInspectors, []);
+  const rts = (inspectorsQ.data ?? []).filter((i) => i.isResponsavelTecnico);
+  const [rtId, setRtId] = useState("");
+  const [drawing, setDrawing] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const { inspector, rt } = view.signatures;
+  const fmt = (d: Date) => d.toLocaleString(undefined, { dateStyle: "short", timeStyle: "short" });
+
+  useEffect(() => {
+    if (!rtId) {
+      const withSig = rts.find((r) => r.hasSignature);
+      if (withSig) setRtId(withSig.id);
+    }
+  }, [rts, rtId]);
+
+  async function run(fn: () => Promise<unknown>) {
+    setBusy(true);
+    setError(null);
+    try {
+      await fn();
+      setDrawing(false);
+      onChanged();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const selectedRt = rts.find((r) => r.id === rtId);
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>{t("signature.laudoTitle")}</CardTitle>
+        <p className="text-sm text-muted-foreground">{t("signature.laudoHint")}</p>
+      </CardHeader>
+      <CardContent className="grid gap-4 md:grid-cols-2">
+        <div className="space-y-2 rounded-xl border border-border/70 p-4">
+          <p className="text-sm font-semibold">{t("signature.inspector")}</p>
+          {inspector ? (
+            <>
+              <SignatureView sig={inspector} />
+              <p className="text-xs text-muted-foreground">{inspector.signerName} · {fmt(inspector.signedAt)}</p>
+            </>
+          ) : (
+            <p className="rounded-lg bg-muted/40 p-3 text-xs text-muted-foreground">
+              {view.response ? t("signature.inspectorMissing") : t("signature.inspectorPending")}
+            </p>
+          )}
+        </div>
+
+        <div className="space-y-2 rounded-xl border border-border/70 p-4">
+          <p className="text-sm font-semibold">{t("signature.rt")}</p>
+          {rt ? (
+            <>
+              <SignatureView sig={rt} />
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-xs text-muted-foreground">{rt.signerName} · {fmt(rt.signedAt)}</p>
+                {canEdit && (
+                  <Button size="sm" variant="ghost" className="text-destructive" disabled={busy} onClick={() => run(() => clearLaudoSignature(osId))}>
+                    {t("signature.remove")}
+                  </Button>
+                )}
+              </div>
+            </>
+          ) : !canEdit ? (
+            <p className="rounded-lg bg-muted/40 p-3 text-xs text-muted-foreground">{t("signature.rtPending")}</p>
+          ) : drawing ? (
+            <SignatureCapture busy={busy} confirmLabel={t("signature.signNow")} onCancel={() => setDrawing(false)} onConfirm={(d) => run(() => signLaudo(osId, d))} />
+          ) : (
+            <div className="space-y-3">
+              {rts.length > 0 && (
+                <div className="flex flex-wrap items-center gap-2">
+                  <Select value={rtId} onChange={(e) => setRtId(e.target.value)} className="h-9 min-w-44 flex-1">
+                    <option value="">{t("signature.chooseRt")}</option>
+                    {rts.map((r) => (
+                      <option key={r.id} value={r.id}>{r.name}{r.hasSignature ? "" : ` (${t("signature.noneOnFile")})`}</option>
+                    ))}
+                  </Select>
+                  <Button size="sm" disabled={busy || !selectedRt?.hasSignature} onClick={() => run(() => signLaudoAsRt(osId, rtId))}>
+                    {t("signature.signWithSaved")}
+                  </Button>
+                </div>
+              )}
+              <Button size="sm" variant="outline" onClick={() => setDrawing(true)}>{t("signature.drawAsMe")}</Button>
+              {rts.length === 0 && <p className="text-xs text-muted-foreground">{t("signature.noRtHint")}</p>}
+            </div>
+          )}
+          {error && <p className="text-xs text-destructive">{error}</p>}
+        </div>
       </CardContent>
     </Card>
   );

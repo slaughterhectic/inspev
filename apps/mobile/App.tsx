@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Alert, Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
+import * as Notifications from "expo-notifications";
 import { SafeAreaProvider, useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import { useFonts, Sora_600SemiBold, Sora_700Bold } from "@expo-google-fonts/sora";
@@ -19,6 +20,8 @@ import { useSession } from "./src/lib/useSession";
 import type { AuthFailure } from "./src/lib/api";
 import type { Session } from "./src/lib/session";
 import { colors, fonts } from "./src/theme";
+import { DialogProvider, useDialog } from "./src/components/ui/AppDialog";
+import { clearReminders } from "./src/lib/notifications";
 
 // A small hand-rolled route state machine (no navigation library) — this is
 // the exact pattern the sibling INSPEC project proved out for a 3-screen flow
@@ -53,6 +56,7 @@ export default function App() {
   const onRevoked = useCallback(
     (reason: AuthFailure) => {
       setNotice(lockoutNotice(reason));
+      void clearReminders();
       void signOut();
     },
     [signOut],
@@ -63,6 +67,7 @@ export default function App() {
   }, [refresh]);
   const onSignOut = useCallback(() => {
     setNotice(null);
+    void clearReminders();
     void signOut();
   }, [signOut]);
 
@@ -72,11 +77,13 @@ export default function App() {
 
   return (
     <SafeAreaProvider>
-      {session ? (
-        <MainApp session={session} onSignOut={onSignOut} onRevoked={onRevoked} />
-      ) : (
-        <PairingScreen notice={notice} onPaired={onPaired} />
-      )}
+      <DialogProvider>
+        {session ? (
+          <MainApp session={session} onSignOut={onSignOut} onRevoked={onRevoked} />
+        ) : (
+          <PairingScreen notice={notice} onPaired={onPaired} />
+        )}
+      </DialogProvider>
     </SafeAreaProvider>
   );
 }
@@ -93,6 +100,20 @@ function MainApp({
 }) {
   const [route, setRoute] = useState<Route>({ name: "queue" });
   const sync = useSync(onRevoked);
+  const dialog = useDialog();
+
+  // Tapping a work-order notification brings the inspector to the queue —
+  // unless they're mid-fill, which we never interrupt (the draft is safe anyway).
+  const routeRef = useRef(route);
+  routeRef.current = route;
+  useEffect(() => {
+    const sub = Notifications.addNotificationResponseReceivedListener(() => {
+      if (routeRef.current.name !== "fill") setRoute({ name: "queue" });
+      void sync.runSync();
+    });
+    return () => sub.remove();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   // On launch, offer to resume an in-progress fill if there's exactly one —
   // several just stay visible as "continue" rows on their OS cards in the queue.
@@ -104,17 +125,13 @@ function MainApp({
       const drafts = await listDrafts();
       if (drafts.length !== 1) return;
       const { draft } = drafts[0]!;
-      Alert.alert(
-        "Retomar preenchimento?",
-        `Há uma inspeção em andamento${draft.vehiclePlate ? ` (${draft.vehiclePlate})` : ""}. Deseja continuar de onde parou?`,
-        [
-          { text: "Agora não", style: "cancel" },
-          {
-            text: "Retomar",
-            onPress: () => setRoute({ name: "fill", ordemServicoId: draft.ordemServicoId, draftId: draft.id }),
-          },
-        ],
-      );
+      const resume = await dialog.confirm({
+        title: "Retomar preenchimento?",
+        message: `Há uma inspeção em andamento${draft.vehiclePlate ? ` (${draft.vehiclePlate})` : ""}. Deseja continuar de onde parou?`,
+        confirmLabel: "Retomar",
+        cancelLabel: "Agora não",
+      });
+      if (resume) setRoute({ name: "fill", ordemServicoId: draft.ordemServicoId, draftId: draft.id });
     })();
   }, []);
 

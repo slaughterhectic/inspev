@@ -3,6 +3,7 @@ import { Id, Timestamp } from "./common";
 import { VehiclePlate, VehicleChassis } from "./plate";
 import { AnswerValue } from "./checklist";
 import { InspectionAmbient } from "./vehicle-registration";
+import { NewInspectorSignature } from "./signature";
 
 /** One captured photo for a question's named shot slot (see `Question.photoSlots`). */
 export const AnswerPhoto = z.object({
@@ -125,6 +126,8 @@ export const NewChecklistResponse = z
     ambiente: InspectionAmbient.optional(),
     /** When each stage was started, label → "HH:MM" (filled automatically by the app). */
     horarios: z.record(z.string().max(80), z.string().max(20)).optional(),
+    /** The inspector's handwritten signature, captured at submit (optional for older apps). */
+    inspectorSignature: NewInspectorSignature.optional(),
   })
   // A vehicle must be identifiable: plate for the common case, chassis when it
   // arrives without one.

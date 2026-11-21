@@ -33,6 +33,8 @@ export type LocalResponse = {
   /** On-site ambient readings and per-stage start times, copied onto the laudo. */
   ambiente?: { temperatura: number | null; umidade: number | null };
   horarios?: Record<string, string>;
+  /** The inspector's drawn signature (SVG path in its own box); signedAt ISO. */
+  inspectorSignature?: { path: string; width: number; height: number; signedAt: string };
 };
 
 // ---- assigned-OS worklist cache (pull-only) ----

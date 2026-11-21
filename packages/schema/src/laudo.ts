@@ -5,6 +5,7 @@ import { AnswerValue } from "./checklist";
 import { OrdemServicoSummary } from "./ordem-servico";
 import { ChecklistResponse } from "./response";
 import { Certificate } from "./certificate";
+import { Signature, SignatureDrawing } from "./signature";
 
 /**
  * The laudo is the technical inspection document generated from a service
@@ -151,5 +152,13 @@ export const LaudoView = z.object({
   response: ChecklistResponse.nullable(),
   measurements: z.array(LaudoMeasurement),
   certificates: z.array(Certificate),
+  /** Signatures printed on the laudo: the inspector's (from the response) and the RT's (signed on the web). */
+  signatures: z
+    .object({ inspector: Signature.nullable(), rt: Signature.nullable() })
+    .default({ inspector: null, rt: null }),
 });
 export type LaudoView = z.infer<typeof LaudoView>;
+
+/** The technical lead signs the laudo on the web; signer identity comes from the session. */
+export const SignLaudo = SignatureDrawing;
+export type SignLaudo = z.infer<typeof SignLaudo>;

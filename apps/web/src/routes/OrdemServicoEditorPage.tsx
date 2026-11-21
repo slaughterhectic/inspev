@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { ArrowLeft, Building2, ChevronDown, Download, FileText, IdCard, type LucideIcon, StickyNote, Truck, UserCheck, Wrench } from "lucide-react";
+import { ArrowLeft, Building2, ChevronDown, RotateCcw, Download, FileText, IdCard, type LucideIcon, StickyNote, Truck, UserCheck, Wrench } from "lucide-react";
 import * as Collapsible from "@radix-ui/react-collapsible";
 import { QRCodeSVG } from "qrcode.react";
 import {
@@ -62,11 +62,14 @@ export function OrdemServicoEditorPage({ mode }: { mode: "create" | "edit" }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const { id } = useParams<{ id: string }>();
+  // "Nova inspeção" from an existing OS: prefill client/vehicle/CRLV/checklist from it.
+  const [searchParams] = useSearchParams();
+  const fromId = mode === "create" ? searchParams.get("from") : null;
   const { has } = useSession();
 
   const loaded = useAsync(
-    () => (mode === "edit" && id ? getOrdem(id) : Promise.resolve(null)),
-    [mode, id],
+    () => (mode === "edit" && id ? getOrdem(id) : fromId ? getOrdem(fromId) : Promise.resolve(null)),
+    [mode, id, fromId],
   );
   const inspectorsQ = useAsync(listInspectors, []);
   const checklistsQ = useAsync(listChecklists, []);
@@ -89,12 +92,17 @@ export function OrdemServicoEditorPage({ mode }: { mode: "create" | "edit" }) {
 
   // Editing: show the CRLV data already on this OS's laudo.
   const laudoQ = useAsync(
-    () => (mode === "edit" && id && has("laudos.view") ? getLaudo(id) : Promise.resolve(null)),
-    [mode, id],
+    () => {
+      const source = mode === "edit" ? id : fromId;
+      return source && has("laudos.view") ? getLaudo(source) : Promise.resolve(null);
+    },
+    [mode, id, fromId],
   );
   useEffect(() => {
     const l = laudoQ.data?.laudo;
     if (!l || registroTouched.current) return;
+    // Copying from another OS: the CRLV data must be sent with the new OS.
+    if (fromId) registroTouched.current = true;
     const reg = Object.fromEntries(VEHICLE_REGISTRATION_KEYS.map((k) => [k, l[k] ?? null])) as VehicleRegistration;
     setRegistro(reg);
     if (hasVehicleRegistration(reg)) setRegistroOpen(true);
@@ -110,7 +118,8 @@ export function OrdemServicoEditorPage({ mode }: { mode: "create" | "edit" }) {
     if (!os || seeded.current) return;
     seeded.current = true;
     setTipoServico(os.tipoServico);
-    setModalidade(os.modalidade ?? "");
+    // A follow-up to a failed inspection is a "retorno"; otherwise keep the source modality.
+    setModalidade(fromId && os.status === "reprovada" ? "retorno" : (os.modalidade ?? ""));
     setClienteNome(os.clienteNome);
     setClienteDocumento(formatCpfCnpj(os.clienteDocumento ?? ""));
     setClienteContato(os.clienteContato ?? "");
@@ -119,8 +128,8 @@ export function OrdemServicoEditorPage({ mode }: { mode: "create" | "edit" }) {
     setVeiculoDescricao(os.veiculoDescricao ?? "");
     setInspetorId(os.inspetorId ?? "");
     setChecklistTemplateId(os.checklistTemplateId ?? "");
-    setAgendadaPara(os.agendadaPara ? toLocalInput(os.agendadaPara) : "");
-    setObservacoes(os.observacoes ?? "");
+    setAgendadaPara(!fromId && os.agendadaPara ? toLocalInput(os.agendadaPara) : "");
+    setObservacoes(fromId ? t("workOrders.followUpNote", { numero: fmtOsNumero(os.numero) }) : (os.observacoes ?? ""));
   }, [loaded.data]);
 
   const docPending = mode === "create" && !clienteDocumento.trim();
@@ -219,7 +228,13 @@ export function OrdemServicoEditorPage({ mode }: { mode: "create" | "edit" }) {
           </Button>
           <div className="min-w-0 flex-1">
             <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
-              <span>{mode === "edit" ? (loaded.data ? fmtOsNumero(loaded.data.numero) : "") : t("workOrders.newOs")}</span>
+              <span>
+                {mode === "edit"
+                  ? loaded.data ? fmtOsNumero(loaded.data.numero) : ""
+                  : fromId && loaded.data
+                    ? t("workOrders.newOsFrom", { numero: fmtOsNumero(loaded.data.numero) })
+                    : t("workOrders.newOs")}
+              </span>
             </p>
             <h1 className="truncate text-xl font-semibold tracking-tight sm:text-2xl">
               <span>{clienteNome.trim() || t("workOrders.clientNotProvided")}</span>
@@ -248,6 +263,12 @@ export function OrdemServicoEditorPage({ mode }: { mode: "create" | "edit" }) {
                   {t("workOrders.downloadPdf")}
                 </PdfLinkButton>
               </>
+            )}
+            {has("os.create") && (
+              <Button type="button" variant="outline" size="sm" className="gap-1.5 font-semibold" onClick={() => navigate(`/ordens-servico/nova?from=${id}`)}>
+                <RotateCcw className="size-4" />
+                {t("workOrders.newInspectionFrom")}
+              </Button>
             )}
             <Badge variant={OS_STATUS_VARIANT[loaded.data.status]} className="shrink-0 font-semibold">
               {t(`status.${loaded.data.status}`)}

@@ -40,6 +40,7 @@ import { useSession } from "@/lib/session";
 import { listOrdens, listNonConformities, listResponses, fetchLaudoPdfBlobUrl } from "@/lib/api";
 import { useLiveUpdates } from "@/lib/live";
 import { PdfLinkButton } from "@/components/PdfLinkButton";
+import { ScheduleBadge } from "@/components/ScheduleBadge";
 import { OS_STATUS_VARIANT, cn, fmtOsNumero } from "@/lib/utils";
 
 // Hex mirrors of the CSS status tokens — SVG presentation attributes can't read CSS vars reliably.
@@ -295,6 +296,7 @@ export function DashboardPage() {
                         {[o.veiculoPlaca ?? o.veiculoChassi, o.checklistNome, o.inspetorNome].filter(Boolean).join(" · ")}
                       </p>
                     </Link>
+                    <ScheduleBadge when={o.agendadaPara} status={o.status} />
                     <Badge variant={OS_STATUS_VARIANT[o.status]} className="text-xs font-semibold">
                       {t(`status.${o.status}`)}
                     </Badge>

@@ -44,6 +44,22 @@ export const checklistRoutes = new Hono()
       return c.json(created, 201);
     },
   )
+  .get("/:id/pdf", requireSession, requirePermission("templates.view"), zValidator("param", idParam), async (c) => {
+    const pdf = await service.previewTemplatePdf(c.req.valid("param").id);
+    return c.body(new Uint8Array(pdf), 200, {
+      "Content-Type": "application/pdf",
+      "Content-Disposition": `inline; filename="checklist-${c.req.valid("param").id}.pdf"`,
+    });
+  })
+  .post(
+    "/:id/duplicate",
+    requireSession,
+    requirePermission("templates.edit"),
+    zValidator("param", idParam),
+    async (c) => {
+      return c.json(await service.duplicateTemplate(c.req.valid("param").id), 201);
+    },
+  )
   .get("/:id", readAuth, zValidator("param", idParam), async (c) => {
     return c.json(await service.getTemplate(c.req.valid("param").id));
   })

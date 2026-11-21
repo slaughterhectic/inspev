@@ -12,7 +12,8 @@ import * as SecureStore from "expo-secure-store";
 export type Session = {
   apiUrl: string;
   token: string;
-  inspector: { id: string; name: string };
+  /** `hasSignature`: the admin registered a signature for this inspector (refreshed on every sync). */
+  inspector: { id: string; name: string; hasSignature?: boolean };
   expiresAt: string; // ISO; informational — the server slides the real expiry
 };
 
@@ -39,4 +40,12 @@ export async function setSession(session: Session): Promise<void> {
 export async function clearSession(): Promise<void> {
   current = null;
   await SecureStore.deleteItemAsync(KEY);
+}
+
+/** Refreshes the stored inspector identity (name, registered signature) from `/auth/me`. */
+export async function updateSessionInspector(inspector: Session["inspector"]): Promise<void> {
+  if (!current) return;
+  const prev = current.inspector;
+  if (prev.name === inspector.name && prev.hasSignature === inspector.hasSignature) return;
+  await setSession({ ...current, inspector: { ...prev, ...inspector } });
 }

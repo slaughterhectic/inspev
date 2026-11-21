@@ -6,6 +6,7 @@ import { useAsync } from "@/hooks/useAsync";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { useLiveUpdates } from "@/lib/live";
+import { ScheduleBadge } from "@/components/ScheduleBadge";
 
 export function InspectorQueuePage() {
   const { t } = useTranslation();
@@ -44,7 +45,9 @@ export function InspectorQueuePage() {
       )}
 
       <div className="space-y-4">
-        {data?.map((os) => (
+        {[...(data ?? [])]
+          .sort((a, b) => (a.agendadaPara ? new Date(a.agendadaPara).getTime() : Infinity) - (b.agendadaPara ? new Date(b.agendadaPara).getTime() : Infinity))
+          .map((os) => (
           <button
             key={os.id}
             type="button"
@@ -59,7 +62,10 @@ export function InspectorQueuePage() {
                 </span>
               </div>
               <p className="text-base text-muted-foreground">{os.clienteNome}</p>
-              <p className="text-xs text-muted-foreground">{t(`status.${os.status}`)}</p>
+              <div className="flex flex-wrap items-center gap-2">
+                <p className="text-xs text-muted-foreground">{t(`status.${os.status}`)}</p>
+                <ScheduleBadge when={os.agendadaPara} status={os.status} />
+              </div>
             </Card>
           </button>
         ))}

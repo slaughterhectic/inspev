@@ -8,6 +8,7 @@ import {
   ClipboardList,
   UserPlus,
   QrCode,
+  RotateCcw,
   FileText,
   Download,
   CheckCircle2,
@@ -38,6 +39,7 @@ import { Badge } from "@/components/ui/badge";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import { Portal } from "@/components/ui/portal";
+import { ScheduleBadge } from "@/components/ScheduleBadge";
 import { useLiveUpdates } from "@/lib/live";
 import { fmtOsNumero, OS_STATUS_VARIANT } from "@/lib/utils";
 
@@ -167,6 +169,7 @@ export function OrdensServicoListPage() {
                       <Badge variant={OS_STATUS_VARIANT[os.status]} className="font-semibold text-xs">
                         {t(`status.${os.status}`)}
                       </Badge>
+                      <ScheduleBadge when={os.agendadaPara} status={os.status} />
                     </div>
 
                     <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
@@ -231,6 +234,17 @@ export function OrdensServicoListPage() {
                         onClick={() => setAssigning(os)}
                       >
                         <UserPlus className="size-4" />
+                      </Button>
+                    )}
+                    {has("os.create") && (
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="size-8"
+                        title={t("workOrders.newInspectionFrom")}
+                        onClick={() => navigate(`/ordens-servico/nova?from=${os.id}`)}
+                      >
+                        <RotateCcw className="size-4" />
                       </Button>
                     )}
                     <Button

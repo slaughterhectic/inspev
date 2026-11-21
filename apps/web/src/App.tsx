@@ -5,6 +5,7 @@ import { useSession } from "@/lib/session";
 import { Button } from "@/components/ui/button";
 import { Sidebar } from "@/components/Sidebar";
 import { LanguageSwitcher } from "@/components/LanguageSwitcher";
+import { NotificationToggle, WorkOrderAlerts } from "@/components/WorkOrderAlerts";
 import { Menu } from "lucide-react";
 
 /** Gate the whole app behind a session: loading → spinner, none → /login. */
@@ -41,6 +42,7 @@ export function AdminLayout() {
 
   return (
     <div className="flex min-h-screen">
+      <WorkOrderAlerts />
       <Sidebar
         mobileOpen={mobileMenuOpen}
         onMobileClose={() => setMobileMenuOpen(false)}
@@ -85,7 +87,9 @@ export function InspectorShell() {
       <header className="sticky top-0 z-30 border-b border-border bg-background/90 backdrop-blur-md">
         <div className="mx-auto flex h-16 max-w-3xl items-center justify-between px-4 sm:px-5">
           <img src="/logo.jpg" alt="Inspev" className="h-8 w-auto rounded-md shadow-soft" />
+          <WorkOrderAlerts />
           <div className="flex items-center gap-2 sm:gap-3">
+            <NotificationToggle compact />
             <LanguageSwitcher />
             <span className="hidden text-sm text-muted-foreground sm:inline">{session?.user.name}</span>
             <Button variant="ghost" size="sm" onClick={logout}>Sair</Button>

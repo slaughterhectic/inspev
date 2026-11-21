@@ -1,6 +1,7 @@
 import { db } from "../../platform/db";
-import { parseJsonColumn } from "../../platform/json-column";
+import { parseJsonColumn, parseJsonColumnDeep } from "../../platform/json-column";
 import { findTemplate } from "../checklists/checklist.repo";
+import type { Signature } from "@inspev/schema";
 import type { SQL } from "bun";
 import type {
   Answer,
@@ -78,6 +79,13 @@ export async function findTemplateSnapshot(responseId: string): Promise<Checklis
   return parseJsonColumn<ChecklistTemplate | null>(row.templateSnapshot, null);
 }
 
+/** The inspector's signature captured with this response, if any. */
+export async function findInspectorSignature(responseId: string): Promise<Signature | null> {
+  const [row] = await db()`select inspector_signature as "sig" from checklist_responses where id = ${responseId}`;
+  const sig = parseJsonColumnDeep<Signature | null>(row?.sig, null);
+  return sig ? { ...sig, signedAt: new Date(sig.signedAt) } : null;
+}
+
 export function templateExists(id: string): Promise<boolean> {
   return db()`select 1 from checklist_templates where id = ${id} limit 1`.then(
     (rows: unknown[]) => rows.length > 0,
@@ -137,18 +145,26 @@ export async function insertResponse(
   // if the insert below turns out to be a no-op retry, the snapshot is just
   // unused in that case.
   const templateSnapshot = await findTemplate(input.templateId);
+  // The signer's name is resolved here, server-side — never taken from the client.
+  let inspectorSignature: Signature | null = null;
+  if (input.inspectorSignature) {
+    const [ins] = await db()`select name from inspectors where id = ${inspectorId}`;
+    inspectorSignature = { ...input.inspectorSignature, signerName: ins?.name ?? "", signerRole: "Inspetor" };
+  }
 
   return await db().begin(async (tx: SQL) => {
     const status = input.completedAt ? "completed" : "draft";
     const [response] = await tx`
       insert into checklist_responses
         (id, template_id, ordem_servico_id, template_version, vehicle_plate, vehicle_chassis,
-         status, inspector_id, supersedes_response_id, started_at, completed_at, template_snapshot)
+         status, inspector_id, supersedes_response_id, started_at, completed_at, template_snapshot,
+         inspector_signature)
       values
         (${input.id}, ${input.templateId}, ${input.ordemServicoId}, ${input.templateVersion},
          ${input.vehiclePlate ?? null}, ${input.vehicleChassis ?? null}, ${status}, ${inspectorId},
          ${input.supersedesResponseId ?? null}, ${input.startedAt}, ${input.completedAt ?? null},
-         ${templateSnapshot ? JSON.stringify(templateSnapshot) : null}::jsonb)
+         ${templateSnapshot ? JSON.stringify(templateSnapshot) : null}::jsonb,
+         ${inspectorSignature ? JSON.stringify(inspectorSignature) : null}::jsonb)
       on conflict (id) do nothing
       returning ${tx.unsafe(RESPONSE_COLUMNS)}`;
 

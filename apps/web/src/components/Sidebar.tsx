@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import { useSession } from "@/lib/session";
 import { LanguageSwitcher } from "@/components/LanguageSwitcher";
+import { NotificationToggle } from "@/components/WorkOrderAlerts";
 import { cn } from "@/lib/utils";
 import type { Permission } from "@inspev/schema";
 
@@ -159,6 +160,9 @@ export function Sidebar({ mobileOpen = false, onMobileClose }: SidebarProps) {
       <div className="shrink-0 space-y-2 border-t border-sidebar-border p-2.5">
         <div className={cn("px-1", (!isMobile && collapsed) && "flex justify-center")}>
           <LanguageSwitcher collapsed={!isMobile && collapsed} />
+        </div>
+        <div className={cn("px-1", (!isMobile && collapsed) && "flex justify-center")}>
+          <NotificationToggle compact={!isMobile && collapsed} />
         </div>
 
         {(isMobile || !collapsed) && (

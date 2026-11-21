@@ -7,6 +7,7 @@ import type {
 } from "@inspev/schema";
 import * as repo from "./checklist.repo";
 import { LIBRARY, findLibraryTemplate, type LibraryTemplate } from "./library";
+import { renderChecklistPreviewPdf } from "../../platform/pdf/laudo-pdf";
 
 /**
  * Business logic for checklist templates. Inputs are already validated by the
@@ -103,4 +104,37 @@ export async function ensureLibrarySeeded(): Promise<void> {
   if ((await repo.listTemplates()).length > 0) return;
   const { created } = await importAllFromLibrary();
   console.log(`[seed] imported ${created} checklist templates from the regulatory library`);
+}
+
+// ---- Preview & duplicate ----
+
+export async function previewTemplatePdf(id: string): Promise<Buffer> {
+  return renderChecklistPreviewPdf(await getTemplate(id));
+}
+
+/** The editable content of a template as a create payload (detached/retired questions excluded). */
+function toNewTemplate(t: ChecklistTemplate): NewChecklistTemplate {
+  const stages = [...t.stages].sort((a, b) => a.position - b.position);
+  return {
+    name: t.name,
+    description: t.description,
+    serviceType: t.serviceType,
+    sourceForm: t.sourceForm,
+    isActive: t.isActive,
+    stages: stages
+      .map((st) => ({
+        name: st.name,
+        questions: t.questions
+          .filter((q) => q.stageId === st.id)
+          .sort((a, b) => a.position - b.position)
+          .map(({ id: _id, templateId: _t, stageId: _s, position: _p, ...q }) => ({ ...q, itemCode: q.itemCode ?? null })),
+      }))
+      .filter((st) => st.questions.length > 0),
+  };
+}
+
+/** Copies a checklist (stages, questions, item numbers, limits) under a new name, inactive until reviewed. */
+export async function duplicateTemplate(id: string): Promise<ChecklistTemplate> {
+  const source = toNewTemplate(await getTemplate(id));
+  return repo.insertTemplate({ ...source, name: `${source.name} (cópia)`.slice(0, 200) });
 }

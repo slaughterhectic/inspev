@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from "react";
 import {
   ActivityIndicator,
-  Alert,
   BackHandler,
   Pressable,
   ScrollView,
@@ -14,7 +13,20 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { StatusBar } from "expo-status-bar";
 import { Ionicons } from "@expo/vector-icons";
 import * as ImagePicker from "expo-image-picker";
-import type { AnswerValue, ChecklistTemplate, NumericQuestion, OrdemServicoSummary, Question } from "@inspev/schema";
+import type {
+  AnswerValue,
+  ChecklistTemplate,
+  NewInspectorSignature,
+  NumericQuestion,
+  OrdemServicoSummary,
+  Question,
+} from "@inspev/schema";
+import { useDialog } from "../components/ui/AppDialog";
+import { ProgressOverlay, type ProgressStep } from "../components/ui/ProgressOverlay";
+import { SignaturePad } from "../components/SignaturePad";
+import { getSession } from "../lib/session";
+import { ScheduleBadge } from "../components/ScheduleBadge";
+import { useNow } from "../lib/schedule";
 import { fetchTemplate, UnauthorizedError, type AuthFailure } from "../lib/api";
 import {
   cacheTemplate,
@@ -48,6 +60,14 @@ import {
 } from "../components/fill/model";
 import { ConformidadeRow, NumericRow, TextoRow } from "../components/fill/ItemRow";
 import { TableCard, nextCycleValue } from "../components/fill/TableCard";
+
+const SUBMIT_STEPS: ProgressStep[] = [
+  { key: "save", label: "Salvando no aparelho" },
+  { key: "connect", label: "Conectando ao servidor" },
+  { key: "photos", label: "Enviando fotos" },
+  { key: "send", label: "Enviando inspeção" },
+  { key: "done", label: "Concluído" },
+];
 
 const STATUS_COLOR: Record<StageStatus, string> = {
   reprovado: answerColor.nao_conforme,
@@ -92,6 +112,10 @@ export function FillChecklistScreen({
   const [visited, setVisited] = useState<Set<string>>(new Set());
   const [view, setView] = useState<"overview" | "stage">("overview");
   const [submitting, setSubmitting] = useState(false);
+  const [signing, setSigning] = useState(false);
+  const [sendProgress, setProgress] = useState<{ step: string; detail: string | null; fraction: number } | null>(null);
+  const dialog = useDialog();
+  const now = useNow(30_000);
   const [ambiente, setAmbiente] = useState({ temperatura: "", umidade: "" });
   const [horarios, setHorarios] = useState<Record<string, string>>({});
   const startedAt = useRef(new Date());
@@ -251,7 +275,7 @@ export function FillChecklistScreen({
   async function capturePhoto(qid: string, slotIndex: number) {
     const perm = await ImagePicker.requestCameraPermissionsAsync();
     if (!perm.granted) {
-      Alert.alert("Permissão necessária", "Habilite a câmera para anexar fotos.");
+      void dialog.alert("warning", "Permissão necessária", "Habilite a câmera nas configurações do aparelho para anexar fotos.");
       return;
     }
     const result = await ImagePicker.launchCameraAsync({ quality: 0.5 });
@@ -281,17 +305,46 @@ export function FillChecklistScreen({
       const first = incompleteStages[0]!;
       const idx = stages.indexOf(first);
       const rest = incompleteStages.length - 1;
-      enterStage(idx);
-      Alert.alert(
-        "Incompleto",
-        rest > 0
-          ? `Complete a etapa '${idx + 1}. ${stageTitle(first.name)}' e mais ${rest} ${rest === 1 ? "etapa" : "etapas"} para enviar.`
-          : `Complete a etapa '${idx + 1}. ${stageTitle(first.name)}' para enviar.`,
-      );
+      const go = await dialog.show({
+        variant: "warning",
+        title: "Inspeção incompleta",
+        message:
+          rest > 0
+            ? `Complete a etapa ${idx + 1}. ${stageTitle(first.name)} e mais ${rest} ${rest === 1 ? "etapa" : "etapas"} para enviar.`
+            : `Complete a etapa ${idx + 1}. ${stageTitle(first.name)} para enviar.`,
+        buttons: [
+          { label: "Agora não", value: "cancel", style: "cancel" },
+          { label: "Ir para a etapa", value: "go", style: "primary" },
+        ],
+      });
+      if (go === "go") enterStage(idx);
       return;
     }
 
+    // Signature: the one registered on the web (server falls back to it when
+    // none is sent), or drawn now. Without a registered one, drawing is required.
+    if (getSession()?.inspector.hasSignature) {
+      const choice = await dialog.show({
+        variant: "confirm",
+        title: "Assinar a inspeção",
+        message: "Use a assinatura cadastrada no painel ou assine agora com o dedo.",
+        buttons: [
+          { label: "Usar assinatura cadastrada", value: "saved", style: "primary" },
+          { label: "Assinar agora", value: "draw", style: "cancel" },
+          { label: "Cancelar", value: "cancel", style: "cancel" },
+        ],
+      });
+      if (choice === "saved") return void submitWith(null);
+      if (choice !== "draw") return;
+    }
+    setSigning(true);
+  }
+
+  async function submitWith(signature: NewInspectorSignature | null) {
+    if (!template || !ordem) return;
+    setSigning(false);
     setSubmitting(true);
+    setProgress({ step: "save", detail: null, fraction: 0.05 });
     try {
       finished.current = true;
       await saveLocalResponse({
@@ -305,6 +358,16 @@ export function FillChecklistScreen({
         completedAt: new Date().toISOString(),
         ambiente: { temperatura: parseNum(ambiente.temperatura), umidade: parseNum(ambiente.umidade) },
         horarios,
+        ...(signature
+          ? {
+              inspectorSignature: {
+                path: signature.path ?? "",
+                width: signature.width,
+                height: signature.height,
+                signedAt: new Date(signature.signedAt).toISOString(),
+              },
+            }
+          : {}),
         answers: template.questions.map((q) => {
           const a = draft(q.id);
           const photos: LocalAnswerPhoto[] = Object.entries(a.photos).map(([idx, photo]) => ({
@@ -326,36 +389,73 @@ export function FillChecklistScreen({
       await deleteCachedOrdem(ordemServicoId);
 
       const online = await isOnline();
+      if (!online) {
+        setProgress(null);
+        await dialog.show({
+          variant: "success",
+          title: "Inspeção salva no aparelho",
+          message: "Sem conexão agora — ela será enviada automaticamente quando houver conexão.",
+          buttons: [{ label: "OK", style: "primary" }],
+          dismissable: false,
+        });
+        onClose();
+        return;
+      }
+
+      setProgress({ step: "connect", detail: null, fraction: 0.15 });
       let result: Awaited<ReturnType<typeof sync>> = null;
       let syncError: string | null = null;
-      if (online) {
-        try {
-          result = await sync();
-          if (result && result.failed > 0 && result.error) syncError = result.error;
-        } catch (e) {
-          if (e instanceof UnauthorizedError) {
-            onUnauthorized(e.reason);
-            return;
-          }
-          syncError = e instanceof Error ? e.message : String(e);
+      try {
+        result = await sync({
+          onProgress: (p) => {
+            if (p.phase === "photos") {
+              setProgress({
+                step: "photos",
+                detail: `Foto ${p.done} de ${p.total}`,
+                fraction: 0.2 + 0.65 * (p.total ? p.done / p.total : 1),
+              });
+            } else {
+              setProgress({ step: "send", detail: null, fraction: 0.9 });
+            }
+          },
+        });
+        if (result && result.failed > 0 && result.error) syncError = result.error;
+      } catch (e) {
+        if (e instanceof UnauthorizedError) {
+          setProgress(null);
+          onUnauthorized(e.reason);
+          return;
         }
+        syncError = e instanceof Error ? e.message : String(e);
       }
+      setProgress({ step: "done", detail: null, fraction: 1 });
       const sent = !!result && result.failed === 0 && result.synced > 0;
-      Alert.alert(
-        sent ? "Inspeção enviada" : "Inspeção salva",
+      setProgress(null);
+      await dialog.show(
         sent
-          ? "Registrada e enviada com sucesso."
-          : syncError
-            ? `Salva no aparelho, mas o envio falhou:\n${syncError}\n\nSerá reenviada na próxima sincronização.`
-            : online
-              ? "Salva no aparelho — o envio será concluído na próxima sincronização."
-              : "Sem conexão — será enviada na próxima sincronização.",
-        [{ text: "OK", onPress: onClose }],
+          ? {
+              variant: "success",
+              title: "Inspeção enviada",
+              message: `OS Nº ${String(ordem.numero).padStart(6, "0")} registrada e enviada com sucesso.`,
+              buttons: [{ label: "Concluir", style: "primary" }],
+              dismissable: false,
+            }
+          : {
+              variant: "warning",
+              title: "Salva no aparelho",
+              message: syncError
+                ? `O envio falhou: ${syncError}\n\nEla será reenviada automaticamente na próxima sincronização.`
+                : "O envio será concluído na próxima sincronização.",
+              buttons: [{ label: "OK", style: "primary" }],
+              dismissable: false,
+            },
       );
+      onClose();
     } catch (e) {
       finished.current = false;
-      Alert.alert("Erro", e instanceof Error ? e.message : "Não foi possível salvar a inspeção.");
+      setProgress(null);
       setSubmitting(false);
+      await dialog.alert("error", "Não foi possível salvar", e instanceof Error ? e.message : "Tente novamente.");
     }
   }
 
@@ -382,7 +482,8 @@ export function FillChecklistScreen({
     const missing = stageMissingPhotos(s.questions, answers);
     if (missing.length > 0) {
       for (const q of missing) setExpanded((prev) => ({ ...prev, [q.id]: true }));
-      Alert.alert(
+      void dialog.alert(
+        "warning",
         "Foto obrigatória",
         `Anexe a foto de ${missing.length} ${missing.length === 1 ? "item" : "itens"} desta etapa antes de avançar.`,
       );
@@ -422,7 +523,7 @@ export function FillChecklistScreen({
     const complete = incompleteStages.length === 0;
     return (
       <SafeAreaView style={styles.screen}>
-        <StatusBar style="light" />
+        <StatusBar style="dark" />
         <View style={styles.header}>
           <Pressable onPress={onClose} hitSlop={12} style={styles.backRow}>
             <Ionicons name="chevron-back" size={18} color={colors.primary} />
@@ -445,6 +546,7 @@ export function FillChecklistScreen({
                     {ordem.clienteNome}
                   </Text>
                 )}
+                <ScheduleBadge agendadaPara={ordem?.agendadaPara} now={now} />
               </View>
               <View style={styles.pctBadge}>
                 <Text style={styles.pctText}>{Math.round(pct * 100)}%</Text>
@@ -537,6 +639,20 @@ export function FillChecklistScreen({
             )}
           </Pressable>
         </View>
+        <SignaturePad
+          visible={signing}
+          signerName={getSession()?.inspector.name ?? ""}
+          onCancel={() => setSigning(false)}
+          onConfirm={(sig) => void submitWith(sig)}
+        />
+        <ProgressOverlay
+          visible={!!sendProgress}
+          title="Enviando inspeção"
+          steps={SUBMIT_STEPS}
+          currentKey={sendProgress?.step ?? null}
+          detail={sendProgress?.detail}
+          fraction={sendProgress?.fraction}
+        />
       </SafeAreaView>
     );
   }
@@ -559,7 +675,7 @@ export function FillChecklistScreen({
 
   return (
     <SafeAreaView style={styles.screen}>
-      <StatusBar style="light" />
+      <StatusBar style="dark" />
       <View style={styles.header}>
         <View style={styles.headerRow}>
           <Pressable onPress={() => setView("overview")} hitSlop={12} style={styles.backRow}>
@@ -638,6 +754,20 @@ export function FillChecklistScreen({
           {!isLast && <Ionicons name="chevron-forward" size={18} color={colors.primaryText} />}
         </Pressable>
       </View>
+        <SignaturePad
+          visible={signing}
+          signerName={getSession()?.inspector.name ?? ""}
+          onCancel={() => setSigning(false)}
+          onConfirm={(sig) => void submitWith(sig)}
+        />
+        <ProgressOverlay
+          visible={!!sendProgress}
+          title="Enviando inspeção"
+          steps={SUBMIT_STEPS}
+          currentKey={sendProgress?.step ?? null}
+          detail={sendProgress?.detail}
+          fraction={sendProgress?.fraction}
+        />
     </SafeAreaView>
   );
 }

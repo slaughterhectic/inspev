@@ -2,7 +2,9 @@ import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { Plus, Pencil, Trash2, ClipboardList, ListChecks, Layers } from "lucide-react";
-import { listChecklists, deleteChecklist } from "@/lib/api";
+import { listChecklists, deleteChecklist, duplicateChecklist, fetchChecklistPdfBlobUrl } from "@/lib/api";
+import { PdfLinkButton } from "@/components/PdfLinkButton";
+import { Copy, FileText } from "lucide-react";
 import { useAsync } from "@/hooks/useAsync";
 import { useSession } from "@/lib/session";
 import { useToast } from "@/components/ui/toast";
@@ -23,6 +25,20 @@ export function ChecklistsListPage() {
   const { data, loading, error, reload } = useAsync(listChecklists, []);
   const [deletingItem, setDeletingItem] = useState<{ id: string; name: string } | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
+
+  const [duplicating, setDuplicating] = useState<string | null>(null);
+  async function duplicate(id: string, name: string) {
+    setDuplicating(id);
+    try {
+      const copy = await duplicateChecklist(id);
+      toast(t("checklists.duplicatedToast", { name }), "success");
+      navigate(`/checklists/${copy.id}`);
+    } catch (e) {
+      toast(e instanceof Error ? e.message : String(e), "error");
+    } finally {
+      setDuplicating(null);
+    }
+  }
 
   async function confirmDelete() {
     if (!deletingItem) return;
@@ -146,8 +162,26 @@ export function ChecklistsListPage() {
                   {t("checklists.questionCount", { count: chk.questionCount })}
                 </Badge>
 
+                <div className="flex items-center gap-0.5">
+                  <PdfLinkButton
+                    fetchUrl={() => fetchChecklistPdfBlobUrl(chk.id)}
+                    title={t("checklists.previewPdf")}
+                    className="inline-flex size-8 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground"
+                  >
+                    <FileText className="size-4" />
+                  </PdfLinkButton>
                 {has("templates.edit") && (
-                  <div className="flex items-center gap-0.5">
+                  <>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="size-8"
+                      title={t("checklists.duplicate")}
+                      disabled={duplicating === chk.id}
+                      onClick={() => void duplicate(chk.id, chk.name)}
+                    >
+                      <Copy className="size-4" />
+                    </Button>
                     <Button
                       variant="ghost"
                       size="icon"
@@ -166,8 +200,9 @@ export function ChecklistsListPage() {
                     >
                       <Trash2 className="size-4" />
                     </Button>
-                  </div>
+                  </>
                 )}
+                </div>
               </div>
             </Card>
           ))}

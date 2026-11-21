@@ -1,11 +1,12 @@
 import { db } from "../../platform/db";
-import { parseJsonColumn } from "../../platform/json-column";
+import { parseJsonColumn, parseJsonColumnDeep } from "../../platform/json-column";
 import type {
   OrdemServicoLaudo,
   UpsertOrdemServicoLaudo,
   LaudoMeasurement,
   LaudoHorarios,
   ChecklistTemplate,
+  Signature,
 } from "@inspev/schema";
 
 /** `horarios` is jsonb — Bun's SQL client hands it back as raw text. */
@@ -191,4 +192,19 @@ export function osExists(id: string): Promise<boolean> {
   return db()`select 1 from ordens_servico where id = ${id} limit 1`.then(
     (rows: unknown[]) => rows.length > 0,
   );
+}
+
+/** The technical lead's signature on this OS's laudo, if signed. */
+export async function findRtSignature(osId: string): Promise<Signature | null> {
+  const [row] = await db()`select rt_signature as "sig" from ordem_servico_laudo where ordem_servico_id = ${osId}`;
+  const sig = parseJsonColumnDeep<Signature | null>(row?.sig, null);
+  return sig ? { ...sig, signedAt: new Date(sig.signedAt) } : null;
+}
+
+/** Sets (or clears, with null) the RT signature; the laudo row must exist. */
+export async function setRtSignature(osId: string, sig: Signature | null): Promise<void> {
+  await db()`
+    update ordem_servico_laudo
+    set rt_signature = ${sig ? JSON.stringify(sig) : null}::jsonb, updated_at = now()
+    where ordem_servico_id = ${osId}`;
 }

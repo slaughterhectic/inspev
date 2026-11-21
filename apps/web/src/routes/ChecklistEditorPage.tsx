@@ -1,3 +1,6 @@
+import { PdfLinkButton } from "@/components/PdfLinkButton";
+import { fetchChecklistPdfBlobUrl } from "@/lib/api";
+import { FileText } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
@@ -347,6 +350,16 @@ export function ChecklistEditorPage({ mode }: { mode: "create" | "edit" }) {
           <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">{mode === "edit" ? t("inspectors.editor.editLabel") : t("inspectors.editor.newLabel")}</p>
           <h1 className="truncate text-xl font-semibold tracking-tight sm:text-2xl">{name.trim() || t("checklistEditor.untitled")}</h1>
         </div>
+        {mode === "edit" && id && (
+          <PdfLinkButton
+            fetchUrl={() => fetchChecklistPdfBlobUrl(id)}
+            title={t("checklists.previewPdfHint")}
+            className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg border border-border px-3 text-sm font-semibold hover:bg-accent"
+          >
+            <FileText className="size-4" />
+            {t("checklists.previewPdf")}
+          </PdfLinkButton>
+        )}
       </div>
 
       <Card className="space-y-5 p-6">

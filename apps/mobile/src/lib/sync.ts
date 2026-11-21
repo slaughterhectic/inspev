@@ -1,5 +1,5 @@
 import * as Network from "expo-network";
-import { isValidPlate, normalizePlate, normalizeChassis } from "@inspev/schema";
+import { isValidPlate, normalizePlate, normalizeChassis, type OrdemServicoSummary } from "@inspev/schema";
 import { fetchAssignedOrdens, fetchTemplate, submitResponse, uploadPhoto, verifySession, UnauthorizedError } from "./api";
 import {
   cacheAssignedOrdens,
@@ -9,6 +9,13 @@ import {
   markResponseSynced,
   type LocalResponse,
 } from "./offline";
+import { processWorklist } from "./notifications";
+import { updateSessionInspector } from "./session";
+
+/** Progress of pushing one queued inspection: photos first, then the response itself. */
+export type PushProgress =
+  | { phase: "photos"; responseId: string; done: number; total: number }
+  | { phase: "response"; responseId: string };
 
 export async function isOnline(): Promise<boolean> {
   try {
@@ -24,13 +31,14 @@ export async function isOnline(): Promise<boolean> {
  * checklist each one references so the fill screen works offline. Inspections
  * are assigned now, so we pull only the templates in play — not every checklist.
  */
-export async function syncDown(): Promise<void> {
+export async function syncDown(): Promise<OrdemServicoSummary[]> {
   const ordens = await fetchAssignedOrdens();
   await cacheAssignedOrdens(ordens);
   const templateIds = [...new Set(ordens.map((o) => o.checklistTemplateId).filter((id): id is string => Boolean(id)))];
   for (const id of templateIds) {
     await cacheTemplate(await fetchTemplate(id));
   }
+  return processWorklist(ordens);
 }
 
 /**
@@ -38,26 +46,32 @@ export async function syncDown(): Promise<void> {
  * worklist, but download only checklists not cached yet — a full `syncDown`
  * on open/pull-to-refresh still refreshes the cached ones.
  */
-export async function refreshWorklist(): Promise<void> {
+export async function refreshWorklist(): Promise<OrdemServicoSummary[]> {
   const ordens = await fetchAssignedOrdens();
   await cacheAssignedOrdens(ordens);
   const templateIds = [...new Set(ordens.map((o) => o.checklistTemplateId).filter((id): id is string => Boolean(id)))];
   for (const id of templateIds) {
     if (!(await getCachedTemplate(id))) await cacheTemplate(await fetchTemplate(id));
   }
+  return processWorklist(ordens);
 }
 
-async function pushResponse(local: LocalResponse): Promise<void> {
+async function pushResponse(local: LocalResponse, onProgress?: (p: PushProgress) => void): Promise<void> {
   // Upload every captured photo first so each answer can carry its server-side
   // paths. Both the upload (PUT, keyed by slot index) and the response POST are
   // idempotent on the client id, so a re-sync of a partially-pushed response is
   // safe — a photo already on the server is simply overwritten with the same bytes.
   const answers = [];
+  const totalPhotos = local.answers.reduce((n, a) => n + a.photos.length, 0);
+  let donePhotos = 0;
+  if (totalPhotos > 0) onProgress?.({ phase: "photos", responseId: local.id, done: 0, total: totalPhotos });
   for (const a of local.answers) {
     const photos = [];
     for (const p of a.photos) {
       const photoPath = await uploadPhoto(local.id, a.questionId, p.slotIndex, p.photo.uri, p.photo.mimeType);
       photos.push({ slot: p.slotLabel, photoPath });
+      donePhotos++;
+      onProgress?.({ phase: "photos", responseId: local.id, done: donePhotos, total: totalPhotos });
     }
     answers.push({
       questionId: a.questionId,
@@ -73,6 +87,7 @@ async function pushResponse(local: LocalResponse): Promise<void> {
   // with a blank/invalid plate from being rejected forever by the response schema.
   const plate = isValidPlate(local.vehiclePlate) ? normalizePlate(local.vehiclePlate) : null;
   const chassis = local.vehicleChassis ? normalizeChassis(local.vehicleChassis) : "";
+  onProgress?.({ phase: "response", responseId: local.id });
   await submitResponse({
     id: local.id,
     ordemServicoId: local.ordemServicoId,
@@ -85,19 +100,28 @@ async function pushResponse(local: LocalResponse): Promise<void> {
     answers,
     ...(local.ambiente ? { ambiente: local.ambiente } : {}),
     ...(local.horarios ? { horarios: local.horarios } : {}),
+    ...(local.inspectorSignature
+      ? { inspectorSignature: { ...local.inspectorSignature, signedAt: new Date(local.inspectorSignature.signedAt) } }
+      : {}),
   });
   await markResponseSynced(local.id);
 }
 
-export type SyncResult = { synced: number; failed: number; error?: string };
+export type SyncResult = {
+  synced: number;
+  failed: number;
+  error?: string;
+  /** OSes that appeared on this device for the first time during this sync. */
+  newOrdens?: OrdemServicoSummary[];
+};
 
-export async function syncUp(): Promise<SyncResult> {
+export async function syncUp(onProgress?: (p: PushProgress) => void): Promise<SyncResult> {
   let synced = 0;
   let failed = 0;
   let error: string | undefined;
   for (const local of await listPendingResponses()) {
     try {
-      await pushResponse(local);
+      await pushResponse(local, onProgress);
       synced++;
     } catch (e) {
       // A 401 means the token is dead (revoked/expired) — every push would fail.
@@ -119,11 +143,13 @@ export async function syncUp(): Promise<SyncResult> {
  * too, and an empty queue never hits a push — without it a pull-to-refresh on a
  * revoked device would silently succeed instead of locking the app out.
  */
-export async function sync(): Promise<SyncResult | null> {
+export async function sync(opts: { onProgress?: (p: PushProgress) => void } = {}): Promise<SyncResult | null> {
   if (!(await isOnline())) return null;
-  await verifySession();
-  await syncDown().catch((e) => {
+  const me = await verifySession();
+  await updateSessionInspector({ id: me.inspector.id, name: me.inspector.name, hasSignature: me.inspector.hasSignature }).catch(() => {});
+  const newOrdens = await syncDown().catch((e) => {
     if (e instanceof UnauthorizedError) throw e;
+    return [] as OrdemServicoSummary[];
   });
-  return syncUp();
+  return { ...(await syncUp(opts.onProgress)), newOrdens };
 }

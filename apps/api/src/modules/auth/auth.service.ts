@@ -44,7 +44,7 @@ export async function enroll(code: string): Promise<DeviceSession> {
   const redeemed = await repo.redeemEnrollment(enrollment.id, inspector.id, hashSecret(token), expiresAt);
   if (!redeemed) throw new ValidationError("Código de pareamento já utilizado.");
 
-  return { token, expiresAt, inspector: { id: inspector.id, name: inspector.name } };
+  return { token, expiresAt, inspector: { id: inspector.id, name: inspector.name, hasSignature: inspector.hasSignature } };
 }
 
 /** Middleware path: validate a Bearer token and slide its idle window. */
@@ -67,7 +67,7 @@ export async function me(inspectorId: string): Promise<DeviceSessionInfo> {
   if (!inspector) throw new NotFoundError("Inspector");
   const expiresAt = await repo.findActiveTokenExpiry(inspectorId);
   if (!expiresAt) throw new ValidationError("Sessão indisponível.");
-  return { inspector: { id: inspector.id, name: inspector.name }, expiresAt };
+  return { inspector: { id: inspector.id, name: inspector.name, hasSignature: inspector.hasSignature }, expiresAt };
 }
 
 /** Admin: revoke a device's access immediately (and cancel any pending QR). */

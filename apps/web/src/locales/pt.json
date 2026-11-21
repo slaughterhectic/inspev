@@ -147,7 +147,10 @@
     "loadError": "Não foi possível carregar: {{message}}",
     "saveError": "Falha ao salvar.",
     "crlvTitle": "Dados do veículo (CRLV)",
-    "crlvHint": "Opcional — preencha a partir do documento do veículo; vai direto para o laudo."
+    "crlvHint": "Opcional — preencha a partir do documento do veículo; vai direto para o laudo.",
+    "newInspectionFrom": "Nova inspeção a partir desta",
+    "newOsFrom": "Nova OS a partir de {{numero}}",
+    "followUpNote": "Reinspeção referente à {{numero}}."
   },
   "inspectionKind": {
     "inicial": "Inicial",
@@ -332,7 +335,11 @@
     "questionCount_one": "{{count}} pergunta",
     "questionCount_other": "{{count}} perguntas",
     "deletedToast": "Checklist \"{{name}}\" excluído.",
-    "deleteConfirmNamed": "Deseja realmente excluir o checklist \"{{name}}\"?"
+    "deleteConfirmNamed": "Deseja realmente excluir o checklist \"{{name}}\"?",
+    "previewPdf": "Visualizar PDF",
+    "previewPdfHint": "Ver como esta lista será impressa (formulário em branco)",
+    "duplicate": "Duplicar",
+    "duplicatedToast": "Cópia de \"{{name}}\" criada — revise e salve."
   },
   "inspectors": {
     "title": "Inspetores",
@@ -631,5 +638,46 @@
     "importedToast": "\"{{name}}\" importado",
     "importedAllToast_one": "{{count}} checklist importado",
     "importedAllToast_other": "{{count}} checklists importados"
+  },
+  "signature": {
+    "draw": "Desenhar",
+    "upload": "Enviar imagem",
+    "drawHere": "Assine aqui com o mouse, caneta ou dedo",
+    "uploadHint": "Clique para enviar a assinatura escaneada (PNG ou JPG)",
+    "uploadError": "Não foi possível ler a imagem.",
+    "clear": "Limpar",
+    "confirm": "Confirmar",
+    "useThis": "Usar esta assinatura",
+    "onFileTitle": "Assinatura",
+    "onFileHint": "Cadastre uma vez (desenhe ou envie a imagem). Ela será usada nos laudos quando o inspetor não assinar no aparelho.",
+    "onFileHintRt": "Assinatura do Responsável Técnico — usada para assinar laudos com um clique.",
+    "add": "Adicionar assinatura",
+    "replace": "Trocar",
+    "remove": "Remover",
+    "unsaved": "Alteração da assinatura será gravada ao salvar.",
+    "laudoTitle": "Assinaturas",
+    "laudoHint": "Assinatura eletrônica simples (Lei 14.063/2020), impressa no PDF com nome, data e hora.",
+    "inspector": "Inspetor",
+    "inspectorMissing": "O inspetor não assinou no aparelho e não tem assinatura cadastrada.",
+    "inspectorPending": "Aguardando a inspeção.",
+    "rt": "Responsável Técnico",
+    "rtPending": "Ainda não assinado pelo Responsável Técnico.",
+    "chooseRt": "Escolha o Responsável Técnico",
+    "noneOnFile": "sem assinatura cadastrada",
+    "signWithSaved": "Assinar com assinatura cadastrada",
+    "drawAsMe": "Desenhar assinatura agora",
+    "signNow": "Assinar laudo",
+    "noRtHint": "Nenhum inspetor marcado como Responsável Técnico — marque em Inspetores e cadastre a assinatura."
+  },
+  "schedule": {
+    "title": "Agendada para",
+    "in": "em {{span}}",
+    "overdue": "atrasada {{span}}"
+  },
+  "alerts": {
+    "enable": "Ativar notificações",
+    "enabled": "Notificações ativas",
+    "blocked": "Notificações bloqueadas",
+    "blockedHint": "Libere as notificações nas configurações do navegador para este site."
   }
 }

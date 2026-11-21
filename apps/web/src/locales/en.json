@@ -147,7 +147,10 @@
     "loadError": "Could not load: {{message}}",
     "saveError": "Failed to save.",
     "crlvTitle": "Vehicle registration (CRLV)",
-    "crlvHint": "Optional — fill from the vehicle document; goes straight to the report."
+    "crlvHint": "Optional — fill from the vehicle document; goes straight to the report.",
+    "newInspectionFrom": "New inspection from this one",
+    "newOsFrom": "New order from {{numero}}",
+    "followUpNote": "Re-inspection of {{numero}}."
   },
   "inspectionKind": {
     "inicial": "Initial",
@@ -332,7 +335,11 @@
     "questionCount_one": "{{count}} question",
     "questionCount_other": "{{count}} questions",
     "deletedToast": "Checklist \"{{name}}\" deleted.",
-    "deleteConfirmNamed": "Are you sure you want to delete checklist \"{{name}}\"?"
+    "deleteConfirmNamed": "Are you sure you want to delete checklist \"{{name}}\"?",
+    "previewPdf": "Preview PDF",
+    "previewPdfHint": "See how this checklist prints (blank form)",
+    "duplicate": "Duplicate",
+    "duplicatedToast": "Copy of \"{{name}}\" created — review and save."
   },
   "inspectors": {
     "title": "Inspectors",
@@ -631,5 +638,46 @@
     "importedToast": "\"{{name}}\" imported",
     "importedAllToast_one": "{{count}} checklist imported",
     "importedAllToast_other": "{{count}} checklists imported"
+  },
+  "signature": {
+    "draw": "Draw",
+    "upload": "Upload image",
+    "drawHere": "Sign here with mouse, pen or finger",
+    "uploadHint": "Click to upload a scanned signature (PNG or JPG)",
+    "uploadError": "Could not read the image.",
+    "clear": "Clear",
+    "confirm": "Confirm",
+    "useThis": "Use this signature",
+    "onFileTitle": "Signature",
+    "onFileHint": "Register once (draw or upload). Used on reports when the inspector doesn't sign on the device.",
+    "onFileHintRt": "Technical lead signature — used to sign reports in one click.",
+    "add": "Add signature",
+    "replace": "Replace",
+    "remove": "Remove",
+    "unsaved": "Signature change will be stored when you save.",
+    "laudoTitle": "Signatures",
+    "laudoHint": "Simple electronic signature (Brazil Law 14.063/2020), printed on the PDF with name, date and time.",
+    "inspector": "Inspector",
+    "inspectorMissing": "The inspector didn't sign on the device and has no signature on file.",
+    "inspectorPending": "Waiting for the inspection.",
+    "rt": "Technical lead",
+    "rtPending": "Not yet signed by the technical lead.",
+    "chooseRt": "Choose the technical lead",
+    "noneOnFile": "no signature on file",
+    "signWithSaved": "Sign with saved signature",
+    "drawAsMe": "Draw signature now",
+    "signNow": "Sign report",
+    "noRtHint": "No inspector is flagged as technical lead — flag one under Inspectors and register their signature."
+  },
+  "schedule": {
+    "title": "Scheduled for",
+    "in": "in {{span}}",
+    "overdue": "{{span}} late"
+  },
+  "alerts": {
+    "enable": "Enable notifications",
+    "enabled": "Notifications on",
+    "blocked": "Notifications blocked",
+    "blockedHint": "Allow notifications for this site in your browser settings."
   }
 }

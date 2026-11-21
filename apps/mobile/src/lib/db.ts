@@ -38,8 +38,29 @@ export function getDb(): Promise<SQLite.SQLiteDatabase> {
         data       TEXT NOT NULL,
         updated_at TEXT NOT NULL
       );
+      CREATE TABLE IF NOT EXISTS kv (
+        key   TEXT PRIMARY KEY,
+        value TEXT NOT NULL
+      );
     `);
     return db;
   })();
   return dbPromise;
+}
+
+/** Tiny persistent key/value store (JSON values) for app bookkeeping. */
+export async function kvGet<T>(key: string, fallback: T): Promise<T> {
+  const db = await getDb();
+  const row = await db.getFirstAsync<{ value: string }>("SELECT value FROM kv WHERE key = ?", key);
+  if (!row) return fallback;
+  try {
+    return JSON.parse(row.value) as T;
+  } catch {
+    return fallback;
+  }
+}
+
+export async function kvSet(key: string, value: unknown): Promise<void> {
+  const db = await getDb();
+  await db.runAsync("INSERT OR REPLACE INTO kv (key, value) VALUES (?, ?)", key, JSON.stringify(value));
 }

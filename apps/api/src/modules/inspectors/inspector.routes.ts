@@ -1,7 +1,9 @@
 import { Hono } from "hono";
 import { zValidator } from "@hono/zod-validator";
 import { z } from "zod";
-import { NewInspector, UpdateInspector } from "@inspev/schema";
+import { NewInspector, SignatureDrawing, UpdateInspector } from "@inspev/schema";
+import { NotFoundError } from "../../platform/http";
+import { findInspectorSignatureOnFile, setInspectorSignature } from "./inspector.repo";
 import { requireSession, requirePermission } from "../../platform/session";
 import { authService } from "../auth";
 import * as service from "./inspector.service";
@@ -38,6 +40,24 @@ export const inspectorRoutes = new Hono()
   )
   .delete("/:id", requirePermission("inspectors.manage"), zValidator("param", idParam), async (c) => {
     await service.deleteInspector(c.req.valid("param").id);
+    return c.body(null, 204);
+  })
+  // Signature on file: drawn or uploaded once by the admin, printed on laudos.
+  .get("/:id/signature", zValidator("param", idParam), async (c) => {
+    return c.json({ signature: await findInspectorSignatureOnFile(c.req.valid("param").id) });
+  })
+  .put(
+    "/:id/signature",
+    requirePermission("inspectors.manage"),
+    zValidator("param", idParam),
+    zValidator("json", SignatureDrawing),
+    async (c) => {
+      if (!(await setInspectorSignature(c.req.valid("param").id, c.req.valid("json")))) throw new NotFoundError("Inspector");
+      return c.body(null, 204);
+    },
+  )
+  .delete("/:id/signature", requirePermission("inspectors.manage"), zValidator("param", idParam), async (c) => {
+    if (!(await setInspectorSignature(c.req.valid("param").id, null))) throw new NotFoundError("Inspector");
     return c.body(null, 204);
   })
   .post(

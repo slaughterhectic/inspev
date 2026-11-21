@@ -1,3 +1,5 @@
+import { parseJsonColumnDeep } from "../../platform/json-column";
+import type { SignatureDrawing } from "@inspev/schema";
 import { db } from "../../platform/db";
 import type { Inspector, InspectorWithAccess, NewInspector, UpdateInspector } from "@inspev/schema";
 
@@ -17,6 +19,7 @@ const INSPECTOR_COLUMNS = `
   cpf,
   email,
   is_responsavel_tecnico as "isResponsavelTecnico",
+  (signature is not null) as "hasSignature",
   created_at  as "createdAt",
   updated_at  as "updatedAt"`;
 
@@ -26,6 +29,7 @@ const INSPECTOR_COLUMNS_Q = `
   i.cpf,
   i.email,
   i.is_responsavel_tecnico as "isResponsavelTecnico",
+  (i.signature is not null) as "hasSignature",
   i.created_at as "createdAt",
   i.updated_at as "updatedAt"`;
 
@@ -105,4 +109,17 @@ export async function deleteInspector(id: string): Promise<boolean> {
   const sql = db();
   const deleted = await sql`delete from inspectors where id = ${id} returning id`;
   return deleted.length > 0;
+}
+
+/** The signature on file for an inspector (drawn or uploaded by the admin), if any. */
+export async function findInspectorSignatureOnFile(id: string): Promise<SignatureDrawing | null> {
+  const [row] = await db()`select signature from inspectors where id = ${id}`;
+  return parseJsonColumnDeep<SignatureDrawing | null>(row?.signature, null);
+}
+
+export async function setInspectorSignature(id: string, sig: SignatureDrawing | null): Promise<boolean> {
+  const rows = await db()`
+    update inspectors set signature = ${sig ? JSON.stringify(sig) : null}::jsonb, updated_at = now()
+    where id = ${id} returning id`;
+  return rows.length > 0;
 }

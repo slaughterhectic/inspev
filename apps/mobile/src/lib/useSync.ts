@@ -4,6 +4,9 @@ import { UnauthorizedError, type AuthFailure } from "./api";
 import { countPendingResponses } from "./offline";
 import { isOnline, refreshWorklist, sync, type SyncResult } from "./sync";
 import { subscribeLive } from "./live";
+import { ensureNotificationPermission } from "./notifications";
+import { useDialog } from "../components/ui/AppDialog";
+import type { OrdemServicoSummary } from "@inspev/schema";
 
 export type SyncState = {
   pending: number;
@@ -33,6 +36,24 @@ export function useSync(onUnauthorized?: (reason: AuthFailure) => void): SyncSta
   const [online, setOnline] = useState(true);
   const [syncing, setSyncing] = useState(false);
   const [lastResult, setLastResult] = useState<SyncResult | null>(null);
+  const dialog = useDialog();
+  const toastRef = useRef(dialog.toast);
+  toastRef.current = dialog.toast;
+  const announce = useCallback((fresh: OrdemServicoSummary[] | undefined) => {
+    if (!fresh?.length) return;
+    const first = fresh[0]!;
+    toastRef.current(
+      fresh.length === 1
+        ? `Nova OS Nº ${String(first.numero).padStart(6, "0")} · ${first.veiculoPlaca || first.veiculoChassi || first.clienteNome}`
+        : `${fresh.length} novas ordens de serviço atribuídas`,
+      "info",
+    );
+  }, []);
+
+  // Ask once for notification permission (new-OS alerts and schedule reminders).
+  useEffect(() => {
+    void ensureNotificationPermission().catch(() => {});
+  }, []);
 
   const refresh = useCallback(async () => {
     setPending(await countPendingResponses());
@@ -43,7 +64,10 @@ export function useSync(onUnauthorized?: (reason: AuthFailure) => void): SyncSta
     setSyncing(true);
     try {
       const result = await sync();
-      if (result) setLastResult(result);
+      if (result) {
+        setLastResult(result);
+        announce(result.newOrdens);
+      }
     } catch (e) {
       if (e instanceof UnauthorizedError) {
         onUnauthorized?.(e.reason);
@@ -57,7 +81,7 @@ export function useSync(onUnauthorized?: (reason: AuthFailure) => void): SyncSta
       setSyncing(false);
       await refresh();
     }
-  }, [refresh, onUnauthorized]);
+  }, [refresh, onUnauthorized, announce]);
 
   useEffect(() => {
     void runSync();
@@ -74,14 +98,14 @@ export function useSync(onUnauthorized?: (reason: AuthFailure) => void): SyncSta
     if (refreshing.current || !(await isOnline())) return;
     refreshing.current = true;
     try {
-      await refreshWorklist();
+      announce(await refreshWorklist());
       setWorklistVersion((v) => v + 1);
     } catch (e) {
       if (e instanceof UnauthorizedError) unauthorizedRef.current?.(e.reason);
     } finally {
       refreshing.current = false;
     }
-  }, []);
+  }, [announce]);
 
   useEffect(() => {
     let unsubscribe: (() => void) | null = null;

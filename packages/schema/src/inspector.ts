@@ -20,6 +20,8 @@ export const Inspector = z.object({
   email: z.string().email().nullable(),
   /** True for a Responsável Técnico who can co-sign/approve certain forms. */
   isResponsavelTecnico: z.boolean(),
+  /** A signature is on file (uploaded/drawn once by the admin) — fetched separately. */
+  hasSignature: z.boolean().optional().default(false),
   createdAt: Timestamp,
   updatedAt: Timestamp,
 });

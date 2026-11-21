@@ -16,3 +16,10 @@ export function parseJsonColumn<T>(value: unknown, fallback: T): T {
   }
   return value as T;
 }
+
+/** Like `parseJsonColumn`, but also unwraps a value that was stored double-encoded (a jsonb *string* holding JSON). */
+export function parseJsonColumnDeep<T>(value: unknown, fallback: T): T {
+  let v: unknown = parseJsonColumn<unknown>(value, fallback);
+  if (typeof v === "string") v = parseJsonColumn<unknown>(v, fallback);
+  return (v ?? fallback) as T;
+}

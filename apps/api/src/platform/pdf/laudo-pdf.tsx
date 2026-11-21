@@ -1,6 +1,6 @@
 import React from "react";
 import path from "node:path";
-import { Document, Page, Text, View, StyleSheet, Image, renderToBuffer } from "@react-pdf/renderer";
+import { Document, Page, Text, View, StyleSheet, Image, Svg, Path, renderToBuffer } from "@react-pdf/renderer";
 import {
   INSPECTION_KIND_LABELS,
   SERVICE_TYPE_LABELS,
@@ -10,6 +10,7 @@ import {
   type ChecklistTemplate,
   type LaudoView,
   type Question,
+  type Signature,
 } from "@inspev/schema";
 import { readPhoto } from "../storage";
 
@@ -72,7 +73,9 @@ const s = StyleSheet.create({
   fieldValue: { fontSize: 8, marginTop: 1, minHeight: 9 },
   verdictBig: { fontSize: 14, fontFamily: "Helvetica-Bold", textAlign: "center" },
   obsLine: { borderBottomWidth: 0.5, borderColor: "#999", paddingVertical: 2.5, fontSize: 7.5 },
-  signatures: { flexDirection: "row", justifyContent: "space-around", marginTop: 26 },
+  signatures: { flexDirection: "row", justifyContent: "space-around", alignItems: "flex-end", marginTop: 14 },
+  signatureInk: { height: 46, width: "100%", alignItems: "center", justifyContent: "flex-end" },
+  signatureStamp: { fontSize: 5.8, color: "#444", marginTop: 1 },
   signature: { width: "38%", borderTopWidth: 0.8, borderColor: INK, paddingTop: 3, alignItems: "center" },
   legend: { marginTop: 8, fontSize: 7 },
   footer: { position: "absolute", bottom: 16, left: 22, right: 22, flexDirection: "row", justifyContent: "space-between", fontSize: 6.5, color: "#444" },
@@ -367,6 +370,30 @@ function BlockHead({ num, title, right }: { num: string; title: string; right?: 
   );
 }
 
+/** Signature line with the drawn signature (vector) above it and an e-signature stamp below. */
+function SignatureBlock({ role, sig, fallbackName }: { role: string; sig: Signature | null; fallbackName: string | null }) {
+  return (
+    <View style={{ width: "38%", alignItems: "center" }}>
+      <View style={s.signatureInk}>
+        {sig?.image ? (
+          <Image src={sig.image} style={{ maxWidth: 170, maxHeight: 44, objectFit: "contain" }} />
+        ) : sig?.path ? (
+          <Svg viewBox={`0 0 ${sig.width} ${sig.height}`} style={{ width: 170, height: 44 }}>
+            <Path d={sig.path} stroke="#0b2a6b" strokeWidth={Math.max(sig.width, sig.height) / 120} fill="none" strokeLinecap="round" strokeLinejoin="round" />
+          </Svg>
+        ) : null}
+      </View>
+      <View style={[s.signature, { width: "100%" }]}>
+        <Text style={s.bold}>{role}</Text>
+        <Text style={{ fontSize: 7, marginTop: 1 }}>{t(sig?.signerName || fallbackName || "")}</Text>
+        {sig && (
+          <Text style={s.signatureStamp}>Assinado eletronicamente em {fmtDateTime(sig.signedAt)}</Text>
+        )}
+      </View>
+    </View>
+  );
+}
+
 async function photoDataUri(photoPath: string): Promise<string | null> {
   try {
     const file = readPhoto(photoPath);
@@ -388,8 +415,13 @@ async function logoDataUri(): Promise<string | null> {
   }
 }
 
-export async function renderLaudoPdf(view: LaudoView, template: ChecklistTemplate): Promise<Buffer> {
+export async function renderLaudoPdf(
+  view: LaudoView,
+  template: ChecklistTemplate,
+  opts: { preview?: boolean } = {},
+): Promise<Buffer> {
   const { ordemServico: os, laudo, response } = view;
+  const preview = opts.preview ?? false;
   const answers = new Map((response?.answers ?? []).map((a) => [a.questionId, a]));
   const sections = buildSections(template, answers);
   const allItems = sections.flatMap((sec) => sec.items);
@@ -458,19 +490,19 @@ export async function renderLaudoPdf(view: LaudoView, template: ChecklistTemplat
         <View style={[s.box, s.strip, { borderTopWidth: 0 }]}>
           <View style={[s.cell, { flex: 1 }]}>
             <Text style={s.stripLabel}>DATA:</Text>
-            <Text style={s.stripValue}>{fmtDate(response?.completedAt ?? response?.startedAt ?? os.createdAt)}</Text>
+            <Text style={s.stripValue}>{preview ? "" : fmtDate(response?.completedAt ?? response?.startedAt ?? os.createdAt)}</Text>
           </View>
           <View style={[s.cell, { flex: 1.2 }]}>
             <Text style={s.stripLabel}>PLACA:</Text>
-            <Text style={s.stripValue}>{t(os.veiculoPlaca ?? "—")}</Text>
+            <Text style={s.stripValue}>{preview ? "" : t(os.veiculoPlaca ?? "—")}</Text>
           </View>
           <View style={[s.cell, { flex: 1.6 }]}>
             <Text style={s.stripLabel}>CHASSI:</Text>
-            <Text style={s.stripValue}>{t(laudo.chassi ?? os.veiculoChassi ?? "—")}</Text>
+            <Text style={s.stripValue}>{preview ? "" : t(laudo.chassi ?? os.veiculoChassi ?? "—")}</Text>
           </View>
           <View style={[s.cell, { flex: 0.8, borderRightWidth: 0 }]}>
             <Text style={s.stripLabel}>OS:</Text>
-            <Text style={s.stripValue}>{String(os.numero).padStart(6, "0")}</Text>
+            <Text style={s.stripValue}>{preview ? "" : String(os.numero).padStart(6, "0")}</Text>
           </View>
         </View>
 
@@ -539,14 +571,18 @@ export async function renderLaudoPdf(view: LaudoView, template: ChecklistTemplat
         <View style={[s.box, s.row]} wrap={false}>
           <View style={[s.cell, { flex: 1.3, paddingVertical: 6 }]}>
             <Text style={s.fieldLabel}>RESULTADO DA INSPEÇÃO</Text>
-            <Text style={[s.verdictBig, { color: overall ? INK : RED, marginTop: 3 }]}>
-              {overall ? "APROVADO" : "REPROVADO"}
-            </Text>
+            {preview ? (
+              <Text style={{ fontSize: 9, fontFamily: "Helvetica-Bold", marginTop: 5 }}>(   ) APROVADO     (   ) REPROVADO</Text>
+            ) : (
+              <Text style={[s.verdictBig, { color: overall ? INK : RED, marginTop: 3 }]}>
+                {overall ? "APROVADO" : "REPROVADO"}
+              </Text>
+            )}
           </View>
-          <Field label="APROVADOS (A)" value={count("conforme") + count("atencao")} />
-          <Field label="REPROVADOS (R)" value={reprovados} />
-          <Field label="NÃO APLICÁVEIS (NA)" value={count("nao_se_aplica")} />
-          <Field label="COM ATENÇÃO (*)" value={count("atencao")} last />
+          <Field label="APROVADOS (A)" value={preview ? null : count("conforme") + count("atencao")} />
+          <Field label="REPROVADOS (R)" value={preview ? null : reprovados} />
+          <Field label="NÃO APLICÁVEIS (NA)" value={preview ? null : count("nao_se_aplica")} />
+          <Field label="COM ATENÇÃO (*)" value={preview ? null : count("atencao")} last />
         </View>
 
         {/* ---- Observações ---- */}
@@ -565,13 +601,8 @@ export async function renderLaudoPdf(view: LaudoView, template: ChecklistTemplat
         {/* ---- Assinaturas + legenda ---- */}
         <View wrap={false}>
           <View style={s.signatures}>
-            <View style={s.signature}>
-              <Text style={s.bold}>Inspetor</Text>
-              <Text style={{ fontSize: 7, marginTop: 1 }}>{t(os.inspetorNome ?? "")}</Text>
-            </View>
-            <View style={s.signature}>
-              <Text style={s.bold}>Responsável Técnico</Text>
-            </View>
+            <SignatureBlock role="Inspetor" sig={view.signatures?.inspector ?? null} fallbackName={os.inspetorNome} />
+            <SignatureBlock role="Responsável Técnico" sig={view.signatures?.rt ?? null} fallbackName={null} />
           </View>
           <Text style={s.legend}>
             <Text style={s.bold}>Legenda: </Text>
@@ -598,7 +629,9 @@ export async function renderLaudoPdf(view: LaudoView, template: ChecklistTemplat
 
         <View style={s.footer} fixed>
           <Text>
-            {t(template.sourceForm ?? "")} · OS {String(os.numero).padStart(6, "0")} · Emitido em {fmtDateTime(new Date())}
+            {preview
+              ? `${t(template.sourceForm ?? "")} · MODELO (PRÉ-VISUALIZAÇÃO) · v${template.version}`
+              : `${t(template.sourceForm ?? "")} · OS ${String(os.numero).padStart(6, "0")} · Emitido em ${fmtDateTime(new Date())}`}
           </Text>
           <Text
             render={({ pageNumber, totalPages }) => `${pad2(pageNumber)}/${pad2(totalPages)} ${footerName}`}
@@ -609,4 +642,33 @@ export async function renderLaudoPdf(view: LaudoView, template: ChecklistTemplat
   );
 
   return renderToBuffer(doc);
+}
+
+/**
+ * Blank form for a checklist template — what an inspection on it will print
+ * like, with empty tick boxes and fields. Used by "Visualizar PDF" on the
+ * checklist screens.
+ */
+export function renderChecklistPreviewPdf(template: ChecklistTemplate): Promise<Buffer> {
+  const now = new Date();
+  const view = {
+    ordemServico: {
+      id: template.id, numero: 1, status: "rascunho", tipoServico: template.serviceType ?? "outro", modalidade: null,
+      clienteNome: "", clienteDocumento: null, clienteContato: null, veiculoPlaca: null, veiculoChassi: null,
+      veiculoDescricao: null, inspetorId: null, checklistTemplateId: template.id, agendadaPara: null,
+      observacoes: null, createdAt: now, updatedAt: now, inspetorNome: null, checklistNome: template.name,
+    },
+    laudo: {
+      id: template.id, ordemServicoId: template.id, proprietarioNome: null, proprietarioDocumento: null, chassi: null,
+      renavam: null, marcaModelo: null, anoFabricacao: null, anoModelo: null, cor: null, especieTipo: null,
+      combustivel: null, potenciaCilindrada: null, numLugares: null, carroceria: null, qtdEixos: null, qtdRodas: null,
+      taraKg: null, pbtKg: null, cmtKg: null, ambienteTemperatura: null, ambienteUmidade: null, horarios: {},
+      createdAt: now, updatedAt: now,
+    },
+    response: null,
+    measurements: [],
+    certificates: [],
+    signatures: { inspector: null, rt: null },
+  } satisfies LaudoView;
+  return renderLaudoPdf(view, template, { preview: true });
 }
