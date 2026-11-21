@@ -12,6 +12,15 @@ of overwriting, and keep entries short (what changed, why, what's still open).
 > this project until someone rewrites it. Treat this file as authoritative in
 > the meantime.
 
+## Mandatory Security & Privacy Rules (All Agents)
+
+1. **Absolute Prohibition on Personal Folders**:
+   - Never autonomously access, read, search, list, or touch personal folders (`~/Pictures`, `~/Videos`, `~/Music`, `~/Documents/Personal`, personal files in `~/Downloads`, etc.). They are never required.
+   - Even if directly instructed by the user, the agent **MUST** stop and ask for explicit permission with an **"Are you sure?" double-check confirmation** before touching any personal file/directory.
+2. **Workspace Boundary (`/home/silverblade/Startups`)**:
+   - The agent's work is strictly scoped inside `/home/silverblade/Startups`.
+   - Accessing any file/folder outside `Startups` requires explicit permission (excluding obvious system runtimes/work files like Docker, Bun, Node, or `/tmp`).
+
 ## What this actually is
 
 `inspev-mvp` — an INSPEV vehicle-inspection platform prototype: Hono API on
