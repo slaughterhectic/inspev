@@ -47,7 +47,10 @@
     "deleteError": "Failed to delete.",
     "select": "Select…",
     "pleaseWait": "Please wait…",
-    "closeModal": "Close"
+    "closeModal": "Close",
+    "experimental": "Experimental",
+    "experimentalShort": "Exp",
+    "experimentalTooltip": "This feature is currently experimental"
   },
   "status": {
     "rascunho": "Draft",
@@ -228,6 +231,8 @@
     "whoInspector": "Inspector — recorded in the app"
   },
   "checklistEditor": {
+    "freeTextBannerTitle": "Free Text Observation (Experimental)",
+    "freeTextBannerDesc": "Allows open-ended inspector notes. Automated tolerance ranges and threshold validations are not applied to this item.",
     "untitled": "Untitled Checklist",
     "loadError": "Could not load: {{message}}",
     "saveError": "Failed to save.",

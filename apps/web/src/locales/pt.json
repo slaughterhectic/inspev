@@ -47,7 +47,10 @@
     "deleteError": "Falha ao excluir.",
     "select": "Selecione…",
     "pleaseWait": "Aguarde…",
-    "closeModal": "Fechar"
+    "closeModal": "Fechar",
+    "experimental": "Experimental",
+    "experimentalShort": "Exp",
+    "experimentalTooltip": "Este recurso está em fase experimental"
   },
   "status": {
     "rascunho": "Rascunho",
@@ -228,6 +231,8 @@
     "whoInspector": "Inspetor — registrado no app"
   },
   "checklistEditor": {
+    "freeTextBannerTitle": "Observação em Texto Livre (Experimental)",
+    "freeTextBannerDesc": "Permite anotações abertas do inspetor. Limites e tolerâncias automáticas não se aplicam a este item.",
     "untitled": "Checklist sem título",
     "loadError": "Não foi possível carregar: {{message}}",
     "saveError": "Falha ao salvar.",

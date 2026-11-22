@@ -6,6 +6,7 @@ import { getChecklist, getResponse } from "@/lib/api";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { AuthedPhoto } from "@/components/AuthedPhoto";
+import { ExperimentalBadge } from "@/components/ExperimentalBadge";
 
 const fmtDateTime = (d: Date) =>
   d.toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
@@ -115,7 +116,13 @@ export function ResponseDetailPage() {
                   <p className="mt-1 text-xs text-muted-foreground">{t("response.range", { range: formatLimitRange(q.min, q.max, q.unit) })}</p>
                 )}
                 {q.kind === "texto_livre" && (
-                  <p className="mt-1 text-sm text-foreground">{a?.textValue || <span className="text-muted-foreground">{t("response.noAnswer")}</span>}</p>
+                  <div className="mt-1 space-y-1">
+                    <div className="flex items-center gap-1.5">
+                      <span className="text-xs text-muted-foreground">{t("checklists.freeText")}</span>
+                      <ExperimentalBadge size="xs" />
+                    </div>
+                    <p className="text-sm text-foreground">{a?.textValue || <span className="text-muted-foreground">{t("response.noAnswer")}</span>}</p>
+                  </div>
                 )}
                 {a?.note && <p className="mt-1.5 text-sm text-muted-foreground">{a.note}</p>}
                 {a && a.photos.length > 0 && (
