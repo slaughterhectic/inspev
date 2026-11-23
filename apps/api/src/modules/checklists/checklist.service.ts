@@ -37,6 +37,11 @@ export async function updateTemplate(
   return updated;
 }
 
+/** Work orders not inspected yet that will receive an edit of this checklist. */
+export async function templateUsage(id: string): Promise<{ ordens: { id: string; numero: number }[] }> {
+  return { ordens: await repo.listOrdensUsingTemplate(id) };
+}
+
 export async function deleteTemplate(id: string): Promise<void> {
   const deleted = await repo.deleteTemplate(id);
   if (!deleted) throw new NotFoundError("Checklist template");

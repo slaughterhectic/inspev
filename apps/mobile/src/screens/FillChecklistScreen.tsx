@@ -35,16 +35,21 @@ import {
   getCachedOrdem,
   getCachedTemplate,
   getDraft,
+  getLocalOrderState,
+  keepDraftPhoto,
+  listQueuedResponses,
   saveDraft,
   saveLocalResponse,
   type LocalAnswerPhoto,
 } from "../lib/offline";
-import { isOnline, sync } from "../lib/sync";
+import { getCurrentProgress, isOnline, onSyncEvent, reportStarted, sync, type PushProgress } from "../lib/sync";
 import { uuidv4 } from "../lib/uuid";
 import { answerColor, answerTint, colors, fonts, shadow } from "../theme";
 import {
+  describeMerge,
   emptyDraft,
   groupStages,
+  mergeDraftWithTemplate,
   isAnswered,
   itemLabel,
   numericVerdict,
@@ -123,6 +128,8 @@ export function FillChecklistScreen({
   const ready = useRef(false);
   const finished = useRef(false);
   const dirty = useRef(false);
+  /** This fill came back from the send queue ("Voltar a editar"). */
+  const reopened = useRef(false);
   const stageScrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
   const numericRefs = useRef<Record<string, ComponentRef<typeof TextInput> | null>>({});
 
@@ -138,7 +145,20 @@ export function FillChecklistScreen({
           setError("Esta OS não tem um checklist definido.");
           return;
         }
+        // One inspection per order: never open a second fill while one waits
+        // to send, and continue the existing draft rather than start over.
+        const local = await getLocalOrderState(ordemServicoId);
+        if (local.kind === "queued") {
+          setError("Esta OS já foi preenchida e está aguardando envio. Veja em Minhas OS.");
+          return;
+        }
+        let draftId = resumeDraftId;
+        if (local.kind === "draft" && local.draftId !== resumeDraftId) {
+          draftId = local.draftId;
+          responseId.current = local.draftId;
+        }
         setOrdem(os);
+        void reportStarted(ordemServicoId);
         let t = await getCachedTemplate(os.checklistTemplateId);
         if (!t) {
           t = await fetchTemplate(os.checklistTemplateId);
@@ -147,8 +167,8 @@ export function FillChecklistScreen({
         // Every item starts unanswered so progress counts are honest; the
         // stage's "Marcar restantes como Aprovado" covers the common all-pass case.
         const base: Record<string, AnswerDraft> = Object.fromEntries(t.questions.map((q) => [q.id, emptyDraft()]));
-        if (resumeDraftId) {
-          const draft = await getDraft(resumeDraftId);
+        if (draftId) {
+          const draft = await getDraft(draftId);
           if (draft) {
             for (const [qid, a] of Object.entries(draft.answers)) {
               base[qid] = {
@@ -160,6 +180,7 @@ export function FillChecklistScreen({
               };
             }
             startedAt.current = new Date(draft.startedAt);
+            reopened.current = !!draft.reopened;
             const idx = groupStages(t).findIndex((g) => g.id === draft.currentStageId);
             if (idx >= 0) setStageIndex(idx);
             if (draft.visitedStageIds) setVisited(new Set(draft.visitedStageIds));
@@ -206,6 +227,7 @@ export function FillChecklistScreen({
         visitedStageIds: Array.from(visited),
         ambiente,
         horarios,
+        ...(reopened.current ? { reopened: true } : {}),
         answers: Object.fromEntries(
           Object.entries(answers).map(([qid, a]) => [
             qid,
@@ -223,15 +245,114 @@ export function FillChecklistScreen({
     return () => clearTimeout(timer);
   }, [answers, stageIndex, visited, ambiente, horarios, template, stages, ordem, ordemServicoId]);
 
-  // Android back: stage → overview → leave.
+  /** Saves the current progress as a draft right away (the debounced autosave also runs). */
+  const saveDraftNow = useCallback(async () => {
+    if (!template || finished.current) return;
+    await saveDraft({
+      id: responseId.current,
+      ordemServicoId,
+      templateId: template.id,
+      templateName: template.name,
+      templateVersion: template.version,
+      vehiclePlate: ordem?.veiculoPlaca ?? "",
+      vehicleChassis: ordem?.veiculoChassi ?? "",
+      startedAt: startedAt.current.toISOString(),
+      currentStageId: stages[stageIndex]?.id ?? null,
+      visitedStageIds: Array.from(visited),
+      ambiente,
+      horarios,
+      ...(reopened.current ? { reopened: true } : {}),
+      answers: Object.fromEntries(
+        Object.entries(answers).map(([qid, a]) => [
+          qid,
+          {
+            value: a.value ?? undefined,
+            numberValue: a.value === "nao_se_aplica" ? null : parseNum(a.numberText),
+            textValue: a.textValue ?? null,
+            note: a.note,
+            photos: a.photos,
+          },
+        ]),
+      ),
+    });
+  }, [template, ordemServicoId, ordem, stages, stageIndex, visited, ambiente, horarios, answers]);
+
+  async function onSaveDraft() {
+    dirty.current = true;
+    await saveDraftNow();
+    dialog.toast("Rascunho salvo ✓", "success");
+  }
+
+  /**
+   * Leaving mid-fill: progress is never lost silently — ask whether to keep it
+   * as a draft (the default) or throw it away.
+   */
+  const requestLeave = useCallback(async () => {
+    const touched = Object.values(answers).some((a) => a.value || a.textValue?.trim() || a.numberText?.trim() || Object.keys(a.photos).length > 0);
+    if (!touched || finished.current) {
+      onClose();
+      return;
+    }
+    const choice = await dialog.show({
+      variant: "confirm",
+      title: "Sair da inspeção?",
+      message: "Seu preenchimento fica salvo como rascunho e você continua depois de onde parou.",
+      buttons: [
+        { label: "Salvar rascunho e sair", value: "save", style: "primary" },
+        { label: "Continuar preenchendo", value: "stay", style: "cancel" },
+        { label: "Descartar rascunho", value: "discard", style: "destructive" },
+      ],
+    });
+    if (choice === "save") {
+      dirty.current = true;
+      await saveDraftNow();
+      onClose();
+    } else if (choice === "discard") {
+      const sure = await dialog.confirm({
+        title: "Descartar rascunho?",
+        message: "Todas as respostas e fotos desta inspeção serão apagadas do aparelho.",
+        confirmLabel: "Descartar",
+        destructive: true,
+      });
+      if (!sure) return;
+      finished.current = true; // stop the autosave from re-creating it
+      await deleteDraft(responseId.current, { photos: true });
+      onClose();
+    }
+  }, [answers, dialog, onClose, saveDraftNow]);
+
+  // Android back: stage → overview → leave (asking about the draft).
   useEffect(() => {
     const sub = BackHandler.addEventListener("hardwareBackPress", () => {
       if (view === "stage") setView("overview");
-      else onClose();
+      else void requestLeave();
       return true;
     });
     return () => sub.remove();
-  }, [onClose, view]);
+  }, [requestLeave, view]);
+
+  // The office edited this checklist while it's being filled: the sync layer
+  // re-downloaded it — merge the answers into the new version, keeping what fits.
+  const templateRef = useRef(template);
+  templateRef.current = template;
+  const answersRef = useRef(answers);
+  answersRef.current = answers;
+  useEffect(
+    () =>
+      onSyncEvent("templateUpdated", async ({ templateId, version }) => {
+        const current = templateRef.current;
+        if (!current || current.id !== templateId || version <= current.version || finished.current) return;
+        const fresh = await getCachedTemplate(templateId);
+        if (!fresh || fresh.version <= current.version) return;
+        const { answers: merged, summary } = mergeDraftWithTemplate(current, fresh, answersRef.current);
+        setAnswers(merged);
+        setTemplate(fresh);
+        setStageIndex((i) => Math.min(i, Math.max(groupStages(fresh).length - 1, 0)));
+        dirty.current = true;
+        dialog.toast(`Checklist atualizado pelo escritório — ${describeMerge(summary)}`, "info");
+      }),
+    [dialog],
+  );
 
   const draft = useCallback((qid: string): AnswerDraft => answers[qid] ?? emptyDraft(), [answers]);
   const update = (qid: string, patch: Partial<AnswerDraft>) => {
@@ -282,8 +403,12 @@ export function FillChecklistScreen({
     if (result.canceled) return;
     const asset = result.assets[0];
     if (!asset) return;
-    const a = draft(qid);
-    update(qid, { photos: { ...a.photos, [slotIndex]: { uri: asset.uri, mimeType: asset.mimeType ?? "image/jpeg" } } });
+    const kept = await keepDraftPhoto(responseId.current, qid, slotIndex, { uri: asset.uri, mimeType: asset.mimeType ?? "image/jpeg" });
+    setAnswers((prev) => {
+      const a = prev[qid] ?? emptyDraft();
+      return { ...prev, [qid]: { ...a, photos: { ...a.photos, [slotIndex]: kept } } };
+    });
+    dirty.current = true;
   }
   function removePhoto(qid: string, slotIndex: number) {
     const { [slotIndex]: _removed, ...rest } = draft(qid).photos;
@@ -350,6 +475,10 @@ export function FillChecklistScreen({
       await saveLocalResponse({
         id: responseId.current,
         ordemServicoId,
+        ordem,
+        templateName: template.name,
+        visitedStageIds: Array.from(visited),
+        ...(reopened.current ? { reopened: true } : {}),
         templateId: template.id,
         templateVersion: template.version,
         vehiclePlate: ordem.veiculoPlaca ?? "",
@@ -403,53 +532,66 @@ export function FillChecklistScreen({
       }
 
       setProgress({ step: "connect", detail: null, fraction: 0.15 });
-      let result: Awaited<ReturnType<typeof sync>> = null;
+      // Upload progress comes from the sync layer (single-flight: if a
+      // background sync is already running, this waits and then sends).
+      const onProgress = (p: PushProgress | null) => {
+        if (!p || p.responseId !== responseId.current) return;
+        if (p.phase === "photos") {
+          setProgress({
+            step: "photos",
+            detail: `Foto ${p.done} de ${p.total}`,
+            fraction: 0.2 + 0.65 * (p.total ? p.done / p.total : 1),
+          });
+        } else {
+          setProgress({ step: "send", detail: null, fraction: 0.9 });
+        }
+      };
+      const unsubscribe = onSyncEvent("progress", onProgress);
+      onProgress(getCurrentProgress());
       let syncError: string | null = null;
       try {
-        result = await sync({
-          onProgress: (p) => {
-            if (p.phase === "photos") {
-              setProgress({
-                step: "photos",
-                detail: `Foto ${p.done} de ${p.total}`,
-                fraction: 0.2 + 0.65 * (p.total ? p.done / p.total : 1),
-              });
-            } else {
-              setProgress({ step: "send", detail: null, fraction: 0.9 });
-            }
-          },
-        });
-        if (result && result.failed > 0 && result.error) syncError = result.error;
+        await sync({ force: true });
       } catch (e) {
         if (e instanceof UnauthorizedError) {
+          unsubscribe();
           setProgress(null);
           onUnauthorized(e.reason);
           return;
         }
         syncError = e instanceof Error ? e.message : String(e);
+      } finally {
+        unsubscribe();
       }
+      // What happened to *this* inspection: gone from the queue = the server has it.
+      const mine = (await listQueuedResponses()).find((q) => q.response.id === responseId.current);
       setProgress({ step: "done", detail: null, fraction: 1 });
-      const sent = !!result && result.failed === 0 && result.synced > 0;
       setProgress(null);
-      await dialog.show(
-        sent
-          ? {
-              variant: "success",
-              title: "Inspeção enviada",
-              message: `OS Nº ${String(ordem.numero).padStart(6, "0")} registrada e enviada com sucesso.`,
-              buttons: [{ label: "Concluir", style: "primary" }],
-              dismissable: false,
-            }
-          : {
-              variant: "warning",
-              title: "Salva no aparelho",
-              message: syncError
-                ? `O envio falhou: ${syncError}\n\nEla será reenviada automaticamente na próxima sincronização.`
-                : "O envio será concluído na próxima sincronização.",
-              buttons: [{ label: "OK", style: "primary" }],
-              dismissable: false,
-            },
-      );
+      const num = String(ordem.numero).padStart(6, "0");
+      if (!mine) {
+        await dialog.show({
+          variant: "success",
+          title: "Inspeção enviada",
+          message: `OS Nº ${num} registrada e enviada com sucesso.`,
+          buttons: [{ label: "Concluir", style: "primary" }],
+          dismissable: false,
+        });
+      } else if (mine.state === "attention") {
+        await dialog.show({
+          variant: "error",
+          title: mine.errorCode === "os_reassigned" ? "OS transferida para outro inspetor" : "Envio recusado",
+          message: `${mine.lastError ?? "O servidor recusou esta inspeção."}\n\nEla ficou salva no aparelho em "Precisa de atenção" — lá você pode tentar de novo ou descartar.`,
+          buttons: [{ label: "OK", style: "primary" }],
+          dismissable: false,
+        });
+      } else {
+        await dialog.show({
+          variant: "warning",
+          title: "Salva no aparelho",
+          message: `${syncError ?? mine.lastError ?? "Conexão instável"} — ela será enviada automaticamente assim que a conexão voltar. Você pode continuar trabalhando.`,
+          buttons: [{ label: "OK", style: "primary" }],
+          dismissable: false,
+        });
+      }
       onClose();
     } catch (e) {
       finished.current = false;
@@ -525,10 +667,16 @@ export function FillChecklistScreen({
       <SafeAreaView style={styles.screen}>
         <StatusBar style="dark" />
         <View style={styles.header}>
-          <Pressable onPress={onClose} hitSlop={12} style={styles.backRow}>
-            <Ionicons name="chevron-back" size={18} color={colors.primary} />
-            <Text style={styles.link}>Ordens</Text>
-          </Pressable>
+          <View style={styles.headerRow}>
+            <Pressable onPress={() => void requestLeave()} hitSlop={12} style={styles.backRow}>
+              <Ionicons name="chevron-back" size={18} color={colors.primary} />
+              <Text style={styles.link}>Ordens</Text>
+            </Pressable>
+            <Pressable onPress={() => void onSaveDraft()} hitSlop={8} style={styles.draftBtn}>
+              <Ionicons name="save-outline" size={15} color={colors.primary} />
+              <Text style={styles.draftBtnText}>Salvar rascunho</Text>
+            </Pressable>
+          </View>
           <Text style={styles.headerTitle} numberOfLines={2}>
             {template.name}
           </Text>
@@ -682,9 +830,14 @@ export function FillChecklistScreen({
             <Ionicons name="chevron-back" size={18} color={colors.primary} />
             <Text style={styles.link}>Etapas</Text>
           </Pressable>
-          <Text style={styles.stageCounter}>
-            Etapa {stageIndex + 1} de {stages.length}
-          </Text>
+          <View style={styles.backRow}>
+            <Text style={styles.stageCounter}>
+              Etapa {stageIndex + 1} de {stages.length}
+            </Text>
+            <Pressable onPress={() => void onSaveDraft()} hitSlop={8} style={[styles.draftBtn, { marginLeft: 8 }]}>
+              <Ionicons name="save-outline" size={15} color={colors.primary} />
+            </Pressable>
+          </View>
         </View>
         <Text style={styles.headerTitle} numberOfLines={2}>
           {stageTitle(currentStage.name)}
@@ -787,6 +940,18 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   header: { paddingHorizontal: 16, paddingTop: 10, paddingBottom: 12, borderBottomWidth: 1, borderBottomColor: colors.border, gap: 6 },
   headerRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 },
+  draftBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    paddingVertical: 5,
+    paddingHorizontal: 10,
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+  },
+  draftBtnText: { color: colors.primary, fontSize: 12, fontFamily: fonts.semibold },
   backRow: { flexDirection: "row", alignItems: "center", gap: 2 },
   headerTitle: { fontSize: 20, fontFamily: fonts.display, color: colors.text },
   headerSub: { fontSize: 12, fontFamily: fonts.semibold, color: colors.textMuted },

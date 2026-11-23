@@ -43,6 +43,19 @@ export function getDb(): Promise<SQLite.SQLiteDatabase> {
         value TEXT NOT NULL
       );
     `);
+    // Queue bookkeeping added later — SQLite has no ADD COLUMN IF NOT EXISTS.
+    const cols = await db.getAllAsync<{ name: string }>("PRAGMA table_info(responses)");
+    const have = new Set(cols.map((c) => c.name));
+    const add = async (name: string, ddl: string) => {
+      if (!have.has(name)) await db.execAsync(`ALTER TABLE responses ADD COLUMN ${name} ${ddl}`);
+    };
+    // 'pending' = will be sent (automatically, with back-off); 'attention' = the
+    // server refused it for good — never retried until the inspector acts.
+    await add("state", "TEXT NOT NULL DEFAULT 'pending'");
+    await add("attempts", "INTEGER NOT NULL DEFAULT 0");
+    await add("next_attempt_at", "TEXT");
+    await add("last_error", "TEXT");
+    await add("error_code", "TEXT");
     return db;
   })();
   return dbPromise;

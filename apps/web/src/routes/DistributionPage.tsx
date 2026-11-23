@@ -139,10 +139,16 @@ export function DistributionPage({ embedded = false }: { embedded?: boolean } = 
     const to = inspectors.find((i) => i.id === plan.inspetorId)?.name ?? "";
     const reassign = !!os.inspetorId;
     setConfirm({
-      title: reassign ? t("board.confirm.reassignTitle", { os: num }) : t("board.confirm.assignTitle", { os: num }),
-      description: reassign
-        ? t("board.confirm.reassignBody", { os: num, from, to })
-        : t("board.confirm.assignBody", { os: num, to }),
+      title: plan.started
+        ? t("board.confirm.reassignStartedTitle", { os: num, from })
+        : reassign
+          ? t("board.confirm.reassignTitle", { os: num })
+          : t("board.confirm.assignTitle", { os: num }),
+      description: plan.started
+        ? t("board.confirm.reassignStartedBody", { os: num, from, to })
+        : reassign
+          ? t("board.confirm.reassignBody", { os: num, from, to })
+          : t("board.confirm.assignBody", { os: num, to }),
       danger: reassign,
       label: reassign ? t("board.confirm.reassignAction", { to }) : t("board.confirm.assignAction", { to }),
       run: () => assign(os, plan.inspetorId, os.checklistTemplateId!),

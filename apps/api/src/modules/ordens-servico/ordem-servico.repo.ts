@@ -52,7 +52,8 @@ const SUMMARY_JOIN = `
 
 const SUMMARY_COLUMNS = `
   i.name as "inspetorNome",
-  t.name as "checklistNome"`;
+  t.name as "checklistNome",
+  t.version as "checklistVersion"`;
 
 export async function listOrdens(): Promise<OrdemServicoSummary[]> {
   const sql = db();
@@ -162,6 +163,27 @@ export async function claimOrdem(id: string, inspetorId: string): Promise<OrdemS
         status      = 'atribuida',
         updated_at  = now()
     where id = ${id} and inspetor_id is null
+    returning ${sql.unsafe(OS_COLUMNS)}`;
+  return ordem ?? null;
+}
+
+/** The phone opened the order to inspect it: `atribuida` → `em_inspecao` (only for its own inspector). */
+export async function markInspectionStarted(id: string, inspetorId: string): Promise<OrdemServico | null> {
+  const sql = db();
+  const [ordem] = await sql`
+    update ordens_servico set status = 'em_inspecao', updated_at = now()
+    where id = ${id} and inspetor_id = ${inspetorId} and status = 'atribuida'
+    returning ${sql.unsafe(OS_COLUMNS)}`;
+  return ordem ?? null;
+}
+
+/** An order handed to a different inspector restarts at `atribuida` (or `aberta` without one). */
+export async function resetStartedStatus(id: string): Promise<OrdemServico | null> {
+  const sql = db();
+  const [ordem] = await sql`
+    update ordens_servico
+    set status = case when inspetor_id is null then 'aberta' else 'atribuida' end, updated_at = now()
+    where id = ${id} and status = 'em_inspecao'
     returning ${sql.unsafe(OS_COLUMNS)}`;
   return ordem ?? null;
 }

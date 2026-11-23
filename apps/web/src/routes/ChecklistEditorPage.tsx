@@ -28,7 +28,8 @@ import {
   type GroupGeneratorInput,
   type QuestionKind,
 } from "@inspev/schema";
-import { createChecklist, getChecklist, updateChecklist } from "@/lib/api";
+import { createChecklist, getChecklist, getChecklistUsage, updateChecklist } from "@/lib/api";
+import { ConfirmModal } from "@/components/ui/modal";
 import { useAsync } from "@/hooks/useAsync";
 import { useFieldErrors } from "@/lib/form";
 import { Button } from "@/components/ui/button";
@@ -44,6 +45,8 @@ import { cn } from "@/lib/utils";
 
 interface QuestionDraft {
   key: string;
+  /** Server id of an existing question — sent back so the edit keeps it stable. */
+  id?: string;
   kind: QuestionKind;
   text: string;
   itemCode: string;
@@ -63,6 +66,7 @@ interface QuestionDraft {
 
 interface StageDraft {
   key: string;
+  id?: string;
   name: string;
   questions: QuestionDraft[];
 }
@@ -93,6 +97,7 @@ const emptyStage = (name: string): StageDraft => ({
 /** Shape shared by a loaded `Question` and a generator-expanded `NewQuestion` —
  * both carry the same field names, so one mapper handles either source. */
 type QuestionLike = {
+  id?: string;
   kind: QuestionKind;
   text: string;
   itemCode?: string | null;
@@ -112,6 +117,7 @@ function questionLikeToDraft(q: QuestionLike): QuestionDraft {
   return {
     ...emptyQuestion(),
     key: crypto.randomUUID(),
+    ...(q.id ? { id: q.id } : {}),
     kind: q.kind,
     text: q.text,
     itemCode: q.itemCode ?? "",
@@ -136,6 +142,7 @@ function stagesFromTemplate(tmpl: ChecklistTemplate, labels: { stage1: string; o
   const stages = [...tmpl.stages].sort((a, b) => a.position - b.position);
   const drafts: StageDraft[] = stages.map((s) => ({
     key: crypto.randomUUID(),
+    id: s.id,
     name: s.name,
     questions: tmpl.questions.filter((q) => q.stageId === s.id).map(questionLikeToDraft),
   }));
@@ -159,6 +166,7 @@ function parseLimit(s: string): number | null {
 
 function draftToNewQuestion(q: QuestionDraft) {
   const base = {
+    ...(q.id ? { id: q.id } : {}),
     text: q.text.trim(),
     itemCode: q.itemCode.trim() || null,
     photoSlots: q.photoSlots,
@@ -217,6 +225,7 @@ export function ChecklistEditorPage({ mode }: { mode: "create" | "edit" }) {
   const [stages, setStages] = useState<StageDraft[]>([emptyStage(t("checklistEditor.defaultStage1"))]);
   const [saving, setSaving] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
+  const [pendingSave, setPendingSave] = useState<{ data: NewChecklistTemplate; ordens: { id: string; numero: number }[] } | null>(null);
   const [groupModalStage, setGroupModalStage] = useState<number | null>(null);
   const { errors, validate, reset } = useFieldErrors();
 
@@ -304,12 +313,27 @@ export function ChecklistEditorPage({ mode }: { mode: "create" | "edit" }) {
       serviceType: serviceType || null,
       isActive,
       stages: stages.map((s) => ({
+        ...(s.id ? { id: s.id } : {}),
         name: s.name.trim(),
         questions: s.questions.map(draftToNewQuestion),
       })),
     });
     if (!data) return;
 
+    if (mode === "edit" && id) {
+      // Orders not inspected yet pick up this edit on the inspector's phone —
+      // say so (and which ones) before saving.
+      const usage = await getChecklistUsage(id).catch(() => null);
+      if (usage && usage.ordens.length > 0) {
+        setPendingSave({ data, ordens: usage.ordens });
+        return;
+      }
+    }
+    await save(data);
+  }
+
+  async function save(data: NewChecklistTemplate) {
+    setPendingSave(null);
     setSaving(true);
     try {
       if (mode === "edit" && id) {
@@ -342,6 +366,21 @@ export function ChecklistEditorPage({ mode }: { mode: "create" | "edit" }) {
 
   return (
     <form onSubmit={handleSubmit} className="animate-in space-y-8 pb-24">
+      <ConfirmModal
+        open={!!pendingSave}
+        title={t("checklistEditor.inUseTitle")}
+        description={t("checklistEditor.inUseBody", {
+          count: pendingSave?.ordens.length ?? 0,
+          list: (pendingSave?.ordens ?? [])
+            .slice(0, 8)
+            .map((o) => String(o.numero).padStart(6, "0"))
+            .join(", ") + ((pendingSave?.ordens.length ?? 0) > 8 ? "…" : ""),
+        })}
+        confirmLabel={t("checklistEditor.inUseConfirm")}
+        loading={saving}
+        onConfirm={() => pendingSave && void save(pendingSave.data)}
+        onCancel={() => setPendingSave(null)}
+      />
       <div className="flex items-center gap-3">
         <Button type="button" variant="outline" size="icon" aria-label={t("common.back")} onClick={() => navigate("/checklists")}>
           <ArrowLeft />

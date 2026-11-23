@@ -135,9 +135,16 @@ export function AgendaPage({ embedded = false }: { embedded?: boolean } = {}) {
       const num = fmtOsNumero(os.numero);
       const nameOf = (id: string | null | undefined) => (inspectorsQ.data ?? []).find((i) => i.id === id)?.name ?? "";
       const reassign = !!plan.inspetorId;
+      const started = reassign && os.status === "em_inspecao";
       setConfirm({
-        title: reassign ? t("agenda.confirm.reassignTitle", { os: num }) : t("agenda.confirm.rescheduleTitle", { os: num }),
-        description: reassign
+        title: started
+          ? t("board.confirm.reassignStartedTitle", { os: num, from: nameOf(os.inspetorId) })
+          : reassign
+            ? t("agenda.confirm.reassignTitle", { os: num })
+            : t("agenda.confirm.rescheduleTitle", { os: num }),
+        description: started
+          ? t("board.confirm.reassignStartedBody", { os: num, from: nameOf(os.inspetorId), to: nameOf(plan.inspetorId) })
+          : reassign
           ? os.inspetorId
             ? t("agenda.confirm.reassignBody", { os: num, from: nameOf(os.inspetorId), to: nameOf(plan.inspetorId), when: whenLabel })
             : t("agenda.confirm.assignBody", { os: num, to: nameOf(plan.inspetorId), when: whenLabel })

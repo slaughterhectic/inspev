@@ -4,5 +4,6 @@
     "strict": true,
     "noUncheckedIndexedAccess": true
   },
-  "include": ["src", "App.tsx", "index.ts"]
+  "include": ["src", "App.tsx", "index.ts"],
+  "exclude": ["**/*.test.ts"]
 }

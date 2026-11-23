@@ -61,13 +61,23 @@ export async function listTemplates(): Promise<ChecklistTemplateSummary[]> {
   const sql = db();
   return await sql`
     select ${sql.unsafe(TEMPLATE_COLUMNS)},
-      (select count(*)::int from questions q where q.template_id = checklist_templates.id) as "questionCount"
+      (select count(*)::int from questions q where q.template_id = checklist_templates.id and q.deleted_at is null) as "questionCount"
     from checklist_templates
     order by created_at desc`;
 }
 
-export async function findTemplate(id: string): Promise<ChecklistTemplate | null> {
+/**
+ * The live template: its stages and **current** questions (retired ones are
+ * left out). `opts.includeQuestionIds` additionally pulls retired questions with
+ * those ids — used to snapshot a response filled against an older version, so
+ * its laudo still shows every question it actually answered.
+ */
+export async function findTemplate(
+  id: string,
+  opts: { includeQuestionIds?: string[] } = {},
+): Promise<ChecklistTemplate | null> {
   const sql = db();
+  const extra = opts.includeQuestionIds ?? [];
   const [template] = await sql`
     select ${sql.unsafe(TEMPLATE_COLUMNS)}
     from checklist_templates
@@ -84,6 +94,7 @@ export async function findTemplate(id: string): Promise<ChecklistTemplate | null
     select ${sql.unsafe(QUESTION_COLUMNS)}
     from questions
     where template_id = ${id}
+      and (deleted_at is null or id = any(${sql.array(extra.length ? extra : ["00000000-0000-0000-0000-000000000000"], "uuid")}))
     order by position asc`;
 
   return { ...template, stages, questions: questionRows.map(parseQuestionRow) };
@@ -144,29 +155,20 @@ export async function insertTemplate(input: NewChecklistTemplate): Promise<Check
 }
 
 /**
- * Replaces a template's editable fields and its entire stage/question set.
- * Returns null if the template doesn't exist. Stages and questions are deleted
- * and re-inserted (neither has a stable identity in the authoring UI); the
- * `bump_template_version` trigger advances the content version on the UPDATE.
- *
- * A question that already has at least one answer is **kept**, not deleted —
- * deleting it would violate `answers.question_id`'s foreign key (Postgres
- * correctly refuses: "still referenced from table answers") and the UPDATE
- * would fail outright for any template that has ever been used in the field.
- * It's detached from its stage instead (`checklist_stages`' delete cascades
- * `stage_id` to null via `on delete set null`), so it drops out of the
- * editable stage list but stays resolvable by id — which matters for any
- * response that predates template snapshotting (see
- * `response.repo.findTemplateSnapshot`) and has no snapshot of its own to
- * fall back on. Only genuinely unanswered questions are freely deleted, so
- * the common "still iterating, nobody's used it yet" edit stays a clean
- * delete-and-replace.
+ * Saves an edited template **in place**. Stages and questions that come back
+ * with their `id` are updated (the id stays stable); ones without an id are
+ * inserted; ones no longer present are retired — stages are deleted (questions
+ * reference them `on delete set null`), questions get `deleted_at` and are never
+ * hard-deleted. Stable ids are what let a phone that is mid-inspection (maybe
+ * offline) merge the new version into its draft, and let an inspection filled
+ * against the old version still be accepted: every question it answered exists.
+ * The `bump_template_version` trigger advances `version` on the UPDATE.
  */
 export async function updateTemplate(
   id: string,
   input: UpdateChecklistTemplate,
 ): Promise<ChecklistTemplate | null> {
-  return await db().begin(async (tx: SQL) => {
+  const saved = await db().begin(async (tx: SQL) => {
     const [template] = await tx`
       update checklist_templates
       set name = ${input.name},
@@ -178,15 +180,87 @@ export async function updateTemplate(
       returning ${tx.unsafe(TEMPLATE_COLUMNS)}`;
     if (!template) return null;
 
-    await tx`
-      delete from questions
-      where template_id = ${id}
-        and id not in (select distinct question_id from answers)`;
-    await tx`delete from checklist_stages where template_id = ${id}`;
+    const existingStages: { id: string }[] = await tx`select id from checklist_stages where template_id = ${id}`;
+    const stageIds = new Set(existingStages.map((r) => r.id));
+    const existingQuestions: { id: string }[] = await tx`select id from questions where template_id = ${id}`;
+    const questionIds = new Set(existingQuestions.map((r) => r.id));
 
-    const { stages, questions } = await insertStages(tx, id, input);
-    return { ...template, stages, questions };
+    const keptStages = new Set<string>();
+    const keptQuestions = new Set<string>();
+    let position = 0;
+    for (const [stagePosition, stage] of input.stages.entries()) {
+      let stageId: string;
+      if (stage.id && stageIds.has(stage.id) && !keptStages.has(stage.id)) {
+        await tx`update checklist_stages set position = ${stagePosition}, name = ${stage.name} where id = ${stage.id}`;
+        stageId = stage.id;
+      } else {
+        const [row] = await tx`
+          insert into checklist_stages (template_id, position, name)
+          values (${id}, ${stagePosition}, ${stage.name})
+          returning id`;
+        stageId = row.id;
+      }
+      keptStages.add(stageId);
+
+      for (const q of stage.questions) {
+        const num = q.kind === "numerico" ? q : null;
+        if (q.id && questionIds.has(q.id) && !keptQuestions.has(q.id)) {
+          await tx`
+            update questions set
+              stage_id = ${stageId}, position = ${position}, text = ${q.text},
+              photo_slots = ${JSON.stringify(q.photoSlots)}::jsonb,
+              group_key = ${q.groupKey}, row_label = ${q.rowLabel}, column_label = ${q.columnLabel},
+              kind = ${q.kind}, unit = ${num?.unit ?? null}, decimals = ${num?.decimals ?? null},
+              min = ${num?.min ?? null}, max = ${num?.max ?? null}, code = ${num?.code ?? null},
+              instrument_code = ${num?.instrumentCode ?? null}, item_code = ${q.itemCode ?? null},
+              deleted_at = null
+            where id = ${q.id}`;
+          keptQuestions.add(q.id);
+        } else {
+          const [row] = await tx`
+            insert into questions
+              (template_id, stage_id, position, text, photo_slots, group_key, row_label, column_label,
+               kind, unit, decimals, min, max, code, instrument_code, item_code)
+            values
+              (${id}, ${stageId}, ${position}, ${q.text}, ${JSON.stringify(q.photoSlots)}::jsonb,
+               ${q.groupKey}, ${q.rowLabel}, ${q.columnLabel}, ${q.kind},
+               ${num?.unit ?? null}, ${num?.decimals ?? null}, ${num?.min ?? null}, ${num?.max ?? null},
+               ${num?.code ?? null}, ${num?.instrumentCode ?? null}, ${q.itemCode ?? null})
+            returning id`;
+          keptQuestions.add(row.id);
+        }
+        position += 1;
+      }
+    }
+
+    const retired = [...questionIds].filter((qid) => !keptQuestions.has(qid));
+    if (retired.length > 0) {
+      await tx`
+        update questions set deleted_at = coalesce(deleted_at, now())
+        where id = any(${tx.array(retired, "uuid")})`;
+    }
+    const droppedStages = [...stageIds].filter((sid) => !keptStages.has(sid));
+    if (droppedStages.length > 0) {
+      await tx`delete from checklist_stages where id = any(${tx.array(droppedStages, "uuid")})`;
+    }
+    return template.id as string;
   });
+  return saved ? await findTemplate(saved) : null;
+}
+
+/** Orders that will pick up an edit of this checklist: not yet inspected. */
+export async function listOrdensUsingTemplate(id: string): Promise<{ id: string; numero: number }[]> {
+  const sql = db();
+  return await sql`
+    select o.id, o.numero
+    from ordens_servico o
+    where o.checklist_template_id = ${id}
+      and o.status in ('aberta', 'atribuida', 'em_inspecao')
+      and not exists (
+        select 1 from checklist_responses r
+        where r.ordem_servico_id = o.id and r.completed_at is not null
+      )
+    order by o.numero`;
 }
 
 /** Deletes a template (questions cascade). Returns false if it didn't exist. */

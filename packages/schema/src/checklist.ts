@@ -203,6 +203,12 @@ export type ChecklistTemplateSummary = z.infer<typeof ChecklistTemplateSummary>;
 // ---- Input shapes (what the web client sends when authoring) ----
 
 const NewQuestionBase = z.object({
+  /**
+   * The existing question's id when editing. Sent back by the editor so an edit
+   * updates the question in place: its id stays stable, and answers given on a
+   * phone (offline, against the previous version) still resolve. Absent = new.
+   */
+  id: Id.optional(),
   text: z.string().min(1, "Informe o texto da pergunta").max(500, "Texto muito longo"),
   photoSlots: z.array(z.string().trim().min(1).max(80)).max(8).optional().default([]),
   groupKey: z
@@ -289,6 +295,8 @@ export type NewQuestion = z.infer<typeof NewQuestion>;
 
 /** A stage the author submits: a name plus its (at least one) questions. */
 export const NewStage = z.object({
+  /** Existing stage id when editing (kept stable, like question ids). */
+  id: Id.optional(),
   name: z.string().min(1, "Informe o nome da etapa").max(200, "Nome muito longo"),
   questions: z.array(NewQuestion).min(1, "Cada etapa precisa de ao menos uma pergunta"),
 });
@@ -312,9 +320,11 @@ export const NewChecklistTemplate = z.object({
 export type NewChecklistTemplate = z.infer<typeof NewChecklistTemplate>;
 
 /**
- * Editing a template replaces its whole stage/question set (neither has stable
- * client identity in the authoring UI), so the update body has the same shape
- * as creation. The DB trigger bumps the template's content `version` on save.
+ * Editing a template sends the whole stage/question set, same shape as creation.
+ * Items carrying an `id` are updated in place; items without one are new; items
+ * missing from the body are retired (soft-deleted, never hard-deleted, so answers
+ * filled against the previous version still resolve). The DB trigger bumps the
+ * template's content `version` on save.
  */
 export const UpdateChecklistTemplate = NewChecklistTemplate;
 export type UpdateChecklistTemplate = NewChecklistTemplate;

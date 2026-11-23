@@ -34,6 +34,11 @@ export const ordemServicoRoutes = new Hono()
       return c.json(assigned);
     },
   )
+  .post("/:id/start", deviceOrSessionAuth, zValidator("param", idParam), async (c) => {
+    const { ordem, started } = await service.startInspection(c.req.valid("param").id, resolveInspectorId(c));
+    if (started) await recordOsEvent(ordem.id, "inspecao_iniciada", await actorFrom(c));
+    return c.json(ordem);
+  })
   .get("/", requireSession, requirePermission("os.view"), async (c) => c.json(await service.listOrdens()))
   .post(
     "/",

@@ -31,6 +31,34 @@ export class UnauthorizedError extends Error {
   }
 }
 
+/**
+ * The server answered with an error. `status` + `code` let the sync layer tell
+ * a permanent refusal (stop retrying, ask the inspector) from a temporary one.
+ */
+export class ApiError extends Error {
+  readonly status: number;
+  readonly code?: string;
+  constructor(status: number, message: string, code?: string) {
+    super(message);
+    this.name = "ApiError";
+    this.status = status;
+    this.code = code;
+  }
+}
+
+/** The request never got an answer (no signal, DNS, timeout) — always worth retrying. */
+export class NetworkError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "NetworkError";
+  }
+}
+
+/** JSON calls give up after this long — a weak signal must never freeze a screen. */
+const REQUEST_TIMEOUT_MS = 20_000;
+/** A photo upload is abandoned if it makes no progress for this long. */
+const UPLOAD_STALL_MS = 45_000;
+
 /** Turn a 401 response into an `UnauthorizedError`, keeping the server's reason. */
 async function unauthorized(res: Response): Promise<UnauthorizedError> {
   const body = await res.text().catch(() => "");
@@ -52,38 +80,51 @@ function authContext(): { url: string; token: string } {
 }
 
 async function request<S extends z.ZodTypeAny>(path: string, schema: S, init?: RequestInit): Promise<z.output<S>> {
+  return (await requestWithStatus(path, schema, init)).data;
+}
+
+async function requestWithStatus<S extends z.ZodTypeAny>(
+  path: string,
+  schema: S,
+  init?: RequestInit,
+): Promise<{ status: number; data: z.output<S> }> {
   const { url, token } = authContext();
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
   let res: Response;
   try {
     res = await fetch(`${url}${path}`, {
       ...init,
+      signal: controller.signal,
       headers: { ...baseHeaders, Authorization: `Bearer ${token}`, ...init?.headers },
     });
   } catch {
-    // fetch rejects before any response (DNS/refused/TLS/timeout) — the request
-    // never reached the API, so there are no server logs. Name the address so a
-    // wrong/unreachable base (e.g. localhost) is obvious from the phone.
-    throw new Error(
-      `Não obtive resposta de ${url}${path} — verifique a conexão e se o servidor está acessível do celular (PUBLIC_API_URL, não localhost).`,
-    );
+    // fetch rejects before any response (no signal, DNS, refused, TLS, our
+    // timeout) — the request never reached the API.
+    throw new NetworkError("Sem conexão com o servidor.");
+  } finally {
+    clearTimeout(timer);
   }
   if (res.status === 401) throw await unauthorized(res);
   // Schema MAJOR mismatch: the server rejects a client built against another
   // model version. Nothing the operator can do but update the app.
   if (res.status === 426) {
-    throw new Error("Versão incompatível com o servidor — atualize o aplicativo.");
+    throw new ApiError(426, "Versão incompatível com o servidor — atualize o aplicativo.");
   }
   if (!res.ok) {
     const body = await res.text().catch(() => "");
     let message = body;
+    let code: string | undefined;
     try {
-      message = (JSON.parse(body) as { message?: string }).message ?? body;
+      const parsed = JSON.parse(body) as { message?: string; code?: string };
+      message = parsed.message ?? body;
+      code = parsed.code;
     } catch {
       // body wasn't JSON; keep the raw text
     }
-    throw new Error(`(${res.status}) ${message || res.statusText}`);
+    throw new ApiError(res.status, message || res.statusText || `Erro ${res.status}`, code);
   }
-  return schema.parse(await res.json());
+  return { status: res.status, data: schema.parse(await res.json()) };
 }
 
 /**
@@ -145,12 +186,19 @@ export const claimOrdem = (ordemServicoId: string) =>
     body: JSON.stringify({}),
   });
 
-export const submitResponse = (input: NewChecklistResponse) =>
-  request("/responses", ChecklistResponse, {
+/** The inspector opened the order on the phone: the office sees "em inspeção". Idempotent. */
+export const startOrdem = (ordemServicoId: string) =>
+  request(`/ordens-servico/${ordemServicoId}/start`, OrdemServico, { method: "POST" });
+
+/** `created: false` = the server already had this inspection (an idempotent retry). */
+export async function submitResponse(input: NewChecklistResponse): Promise<{ created: boolean }> {
+  const { status } = await requestWithStatus("/responses", ChecklistResponse, {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify(input),
   });
+  return { created: status === 201 };
+}
 
 /**
  * Uploads a captured photo's raw bytes via PUT. `slotIndex` is the question's
@@ -166,7 +214,7 @@ export async function uploadPhoto(
   mimeType: string,
 ): Promise<string> {
   const { url, token } = authContext();
-  const res = await FileSystem.uploadAsync(
+  const task = FileSystem.createUploadTask(
     `${url}/responses/${responseId}/photos/${questionId}/${slotIndex}`,
     uri,
     {
@@ -174,13 +222,36 @@ export async function uploadPhoto(
       uploadType: FileSystem.FileSystemUploadType.BINARY_CONTENT,
       headers: { ...baseHeaders, Authorization: `Bearer ${token}`, "content-type": mimeType },
     },
+    () => arm(), // any progress resets the stall timer
   );
+  // Abandon an upload that stops making progress (signal dropped mid-photo)
+  // instead of hanging the queue; it is retried later from scratch.
+  let stalled = false;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const arm = () => {
+    if (timer) clearTimeout(timer);
+    timer = setTimeout(() => {
+      stalled = true;
+      void task.cancelAsync().catch(() => {});
+    }, UPLOAD_STALL_MS);
+  };
+  arm();
+  let res: Awaited<ReturnType<typeof task.uploadAsync>>;
+  try {
+    res = await task.uploadAsync();
+  } catch {
+    throw new NetworkError("Sem conexão ao enviar a foto.");
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+  if (!res || stalled) throw new NetworkError("O envio da foto parou (conexão instável).");
   if (res.status === 401) {
-    // FileSystem.uploadAsync gives us the body as a plain string.
+    // FileSystem upload gives us the body as a plain string.
     throw await unauthorized(new Response(res.body, { status: 401 }));
   }
+  if (res.status >= 500) throw new NetworkError(`Servidor indisponível (${res.status}).`);
   if (res.status >= 400) {
-    throw new Error(`Falha ao enviar foto (${res.status})`);
+    throw new ApiError(res.status, `Falha ao enviar foto (${res.status})`);
   }
   return PhotoUploadResult.parse(JSON.parse(res.body)).photoPath;
 }

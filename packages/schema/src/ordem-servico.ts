@@ -96,6 +96,8 @@ export type OrdemServico = z.infer<typeof OrdemServico>;
 export const OrdemServicoSummary = OrdemServico.extend({
   inspetorNome: z.string().nullable(),
   checklistNome: z.string().nullable(),
+  /** Current content version of the chosen checklist, so a phone can tell its cached copy is stale. */
+  checklistVersion: z.number().int().nullable().optional(),
 });
 export type OrdemServicoSummary = z.infer<typeof OrdemServicoSummary>;
 

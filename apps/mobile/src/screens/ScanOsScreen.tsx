@@ -5,8 +5,8 @@ import { StatusBar } from "expo-status-bar";
 import { CameraView, useCameraPermissions } from "expo-camera";
 import { Ionicons } from "@expo/vector-icons";
 import { WorkOrderQr } from "@inspev/schema";
-import { claimOrdem, UnauthorizedError, type AuthFailure } from "../lib/api";
-import { cacheOrdem } from "../lib/offline";
+import { claimOrdem, NetworkError, UnauthorizedError, type AuthFailure } from "../lib/api";
+import { cacheOrdem, getCachedOrdem } from "../lib/offline";
 import { colors, fonts, shadow } from "../theme";
 
 /**
@@ -41,6 +41,12 @@ export function ScanOsScreen({
     }
 
     setError(null);
+    // Already on this phone (assigned to this inspector): open it directly —
+    // works with no connection. The app checks it isn't already filled.
+    if (await getCachedOrdem(qr.ordemServicoId)) {
+      onClaimed(qr.ordemServicoId);
+      return;
+    }
     setClaiming(true);
     try {
       const ordem = await claimOrdem(qr.ordemServicoId);
@@ -55,7 +61,13 @@ export function ScanOsScreen({
         onUnauthorized(e.reason);
         return;
       }
-      setError(e instanceof Error ? e.message : "Não foi possível assumir esta OS.");
+      setError(
+        e instanceof NetworkError
+          ? "Sem conexão — esta OS ainda não está no aparelho. Tente de novo quando houver sinal."
+          : e instanceof Error
+            ? e.message
+            : "Não foi possível assumir esta OS.",
+      );
       setClaiming(false);
     }
   }

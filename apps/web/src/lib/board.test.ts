@@ -21,7 +21,11 @@ test("same lane is a no-op", () => {
   expect(planAssign({ status: "aberta", inspetorId: null, checklistTemplateId: "t" }, QUEUE)).toEqual({ kind: "noop" });
 });
 test("in-progress, draft and finished orders can't move", () => {
-  expect(planAssign({ status: "em_inspecao", inspetorId: A, checklistTemplateId: "t" }, B)).toEqual({ kind: "error", reason: "started" });
+  expect(planAssign({ status: "em_inspecao", inspetorId: A, checklistTemplateId: "t" }, QUEUE)).toEqual({ kind: "error", reason: "started" });
   expect(planAssign({ status: "rascunho", inspetorId: null, checklistTemplateId: "t" }, A)).toEqual({ kind: "error", reason: "draft" });
   expect(planAssign({ status: "aprovada", inspetorId: A, checklistTemplateId: "t" }, B)).toEqual({ kind: "error", reason: "finished" });
+});
+
+test("an order being inspected can move to another inspector, flagged as started", () => {
+  expect(planAssign({ status: "em_inspecao", inspetorId: A, checklistTemplateId: "t" }, B)).toEqual({ kind: "assign", inspetorId: B, needsChecklist: false, started: true });
 });
