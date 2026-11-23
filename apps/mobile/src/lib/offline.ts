@@ -1,6 +1,6 @@
 import * as FileSystem from "expo-file-system/legacy";
 import type { AnswerValue, ChecklistTemplate, OrdemServicoSummary } from "@inspev/schema";
-import { getDb } from "./db";
+import { getDb, kvGet, kvSet } from "./db";
 
 export type LocalPhoto = { uri: string; mimeType: string };
 
@@ -35,6 +35,17 @@ export type LocalResponse = {
   horarios?: Record<string, string>;
   /** The inspector's drawn signature (SVG path in its own box); signedAt ISO. */
   inspectorSignature?: { path: string; width: number; height: number; signedAt: string };
+  /**
+   * The order as it was when submitted — the queue card shows it while the
+   * inspection waits to send (the worklist cache drops the order on submit),
+   * and "Voltar a editar" restores it.
+   */
+  ordem?: OrdemServicoSummary;
+  /** Fill-screen state, so "Voltar a editar" reopens exactly where it was. */
+  templateName?: string;
+  visitedStageIds?: string[];
+  /** Edited again after being queued ("Voltar a editar"). */
+  reopened?: boolean;
 };
 
 // ---- assigned-OS worklist cache (pull-only) ----
@@ -125,18 +136,47 @@ const PHOTO_DIR = `${FileSystem.documentDirectory}pending-photos/`;
 // into app storage so a queued inspection still has its photos days later.
 // Keyed by slotIndex (not label) so distinct slots on the same question never
 // collide on disk.
+const extFor = (mimeType: string) => (mimeType.includes("png") ? "png" : mimeType.includes("webp") ? "webp" : "jpg");
+
 async function persistPhoto(
   responseId: string,
   questionId: string,
   slotIndex: number,
   photo: LocalPhoto,
 ): Promise<string> {
-  const ext = photo.mimeType.includes("png") ? "png" : photo.mimeType.includes("webp") ? "webp" : "jpg";
   const dir = `${PHOTO_DIR}${responseId}/${questionId}`;
   await FileSystem.makeDirectoryAsync(dir, { intermediates: true }).catch(() => {});
-  const dest = `${dir}/${slotIndex}.${ext}`;
-  await FileSystem.copyAsync({ from: photo.uri, to: dest });
+  const dest = `${dir}/${slotIndex}.${extFor(photo.mimeType)}`;
+  // A reopened inspection ("Voltar a editar") already has its photos here.
+  if (photo.uri !== dest) {
+    await FileSystem.deleteAsync(dest, { idempotent: true }).catch(() => {});
+    await FileSystem.copyAsync({ from: photo.uri, to: dest });
+  }
   return dest;
+}
+
+const DRAFT_PHOTO_DIR = `${FileSystem.documentDirectory}draft-photos/`;
+
+/**
+ * Copies a just-taken photo out of the camera cache (which Android may clear)
+ * into app storage, so an in-progress inspection keeps its photos even if the
+ * app is closed for hours. Each shot gets a new file, so retaking never shows
+ * a stale cached image.
+ */
+export async function keepDraftPhoto(draftId: string, questionId: string, slotIndex: number, photo: LocalPhoto): Promise<LocalPhoto> {
+  try {
+    const dir = `${DRAFT_PHOTO_DIR}${draftId}/${questionId}`;
+    await FileSystem.makeDirectoryAsync(dir, { intermediates: true }).catch(() => {});
+    const dest = `${dir}/${slotIndex}-${Date.now()}.${extFor(photo.mimeType)}`;
+    await FileSystem.copyAsync({ from: photo.uri, to: dest });
+    return { uri: dest, mimeType: photo.mimeType };
+  } catch {
+    return photo; // keep the cache uri rather than lose the shot
+  }
+}
+
+async function deleteDraftPhotos(draftId: string): Promise<void> {
+  await FileSystem.deleteAsync(`${DRAFT_PHOTO_DIR}${draftId}`, { idempotent: true }).catch(() => {});
 }
 
 export async function saveLocalResponse(input: LocalResponse): Promise<void> {
@@ -151,19 +191,219 @@ export async function saveLocalResponse(input: LocalResponse): Promise<void> {
   }
   const db = await getDb();
   await db.runAsync(
-    "INSERT OR REPLACE INTO responses (id, data, synced, created_at) VALUES (?, ?, 0, ?)",
+    "INSERT OR REPLACE INTO responses (id, data, synced, created_at, state, attempts, next_attempt_at, last_error, error_code) VALUES (?, ?, 0, ?, 'pending', 0, NULL, NULL, NULL)",
     input.id,
     JSON.stringify({ ...input, answers }),
     new Date().toISOString(),
   );
+  await deleteDraftPhotos(input.id);
 }
 
-export async function listPendingResponses(): Promise<LocalResponse[]> {
+/**
+ * Inspections to send now: pending (not "needs attention") and due. `force`
+ * ignores the back-off wait — used when the connection just came back or the
+ * inspector tapped "Enviar agora".
+ */
+export async function listPendingResponses(opts: { force?: boolean } = {}): Promise<LocalResponse[]> {
   const db = await getDb();
   const rows = await db.getAllAsync<{ data: string }>(
-    "SELECT data FROM responses WHERE synced = 0 ORDER BY created_at",
+    opts.force
+      ? "SELECT data FROM responses WHERE synced = 0 AND state = 'pending' ORDER BY created_at"
+      : "SELECT data FROM responses WHERE synced = 0 AND state = 'pending' AND (next_attempt_at IS NULL OR next_attempt_at <= ?) ORDER BY created_at",
+    ...(opts.force ? [] : [new Date().toISOString()]),
   );
   return rows.map((r) => JSON.parse(r.data) as LocalResponse);
+}
+
+/** Retry schedule after a failed send: 30 s, 1, 2, 5 min — then every 5 min, forever. */
+export const RETRY_DELAYS_MS = [30_000, 60_000, 120_000, 300_000];
+export const retryDelay = (attempts: number): number =>
+  RETRY_DELAYS_MS[Math.min(Math.max(attempts, 1), RETRY_DELAYS_MS.length) - 1]!;
+
+/** A temporary failure (no signal, timeout, server down): try again later. */
+export async function markRetry(id: string, error: string): Promise<void> {
+  const db = await getDb();
+  const row = await db.getFirstAsync<{ attempts: number }>("SELECT attempts FROM responses WHERE id = ?", id);
+  const attempts = (row?.attempts ?? 0) + 1;
+  await db.runAsync(
+    "UPDATE responses SET attempts = ?, next_attempt_at = ?, last_error = ?, error_code = NULL WHERE id = ?",
+    attempts,
+    new Date(Date.now() + retryDelay(attempts)).toISOString(),
+    error,
+    id,
+  );
+}
+
+/** A permanent refusal: stop retrying until the inspector decides. */
+export async function markAttention(id: string, error: string, code: string | null): Promise<void> {
+  const db = await getDb();
+  await db.runAsync(
+    "UPDATE responses SET state = 'attention', last_error = ?, error_code = ?, next_attempt_at = NULL WHERE id = ?",
+    error,
+    code,
+    id,
+  );
+}
+
+/** "Tentar de novo" on a refused one, or a fresh connection: due immediately. */
+export async function retryNow(id?: string): Promise<void> {
+  const db = await getDb();
+  if (id) {
+    await db.runAsync(
+      "UPDATE responses SET state = 'pending', next_attempt_at = NULL, error_code = NULL WHERE id = ? AND synced = 0",
+      id,
+    );
+  } else {
+    await db.runAsync("UPDATE responses SET next_attempt_at = NULL WHERE synced = 0 AND state = 'pending'");
+  }
+}
+
+/** When the next automatic attempt is due (null = nothing waiting). */
+export async function nextAttemptAt(): Promise<Date | null> {
+  const db = await getDb();
+  const row = await db.getFirstAsync<{ at: string | null; n: number }>(
+    "SELECT min(coalesce(next_attempt_at, '')) AS at, count(*) AS n FROM responses WHERE synced = 0 AND state = 'pending'",
+  );
+  if (!row || row.n === 0) return null;
+  return row.at ? new Date(row.at) : new Date();
+}
+
+export type QueuedResponse = {
+  response: LocalResponse;
+  state: "pending" | "attention";
+  attempts: number;
+  nextAttemptAt: string | null;
+  lastError: string | null;
+  errorCode: string | null;
+  createdAt: string;
+};
+
+/** Every inspection still on the phone (not confirmed by the server), oldest first. */
+export async function listQueuedResponses(): Promise<QueuedResponse[]> {
+  const db = await getDb();
+  const rows = await db.getAllAsync<{
+    data: string;
+    state: string;
+    attempts: number;
+    next_attempt_at: string | null;
+    last_error: string | null;
+    error_code: string | null;
+    created_at: string;
+  }>(
+    "SELECT data, state, attempts, next_attempt_at, last_error, error_code, created_at FROM responses WHERE synced = 0 ORDER BY created_at",
+  );
+  return rows.map((r) => ({
+    response: JSON.parse(r.data) as LocalResponse,
+    state: r.state === "attention" ? "attention" : "pending",
+    attempts: r.attempts,
+    nextAttemptAt: r.next_attempt_at,
+    lastError: r.last_error,
+    errorCode: r.error_code,
+    createdAt: r.created_at,
+  }));
+}
+
+/**
+ * What the phone holds for an order — the single check every way into the fill
+ * screen goes through (list, QR re-scan, notification), so an order can never
+ * get a second inspection while the first one waits to send.
+ */
+export type LocalOrderState =
+  | { kind: "queued"; responseId: string; state: "pending" | "attention" }
+  | { kind: "draft"; draftId: string }
+  | { kind: "none" };
+
+export async function getLocalOrderState(ordemServicoId: string): Promise<LocalOrderState> {
+  const db = await getDb();
+  const queued = await db.getFirstAsync<{ id: string; state: string }>(
+    "SELECT id, state FROM responses WHERE synced = 0 AND json_extract(data, '$.ordemServicoId') = ? ORDER BY created_at DESC",
+    ordemServicoId,
+  );
+  if (queued) return { kind: "queued", responseId: queued.id, state: queued.state === "attention" ? "attention" : "pending" };
+  const draft = await db.getFirstAsync<{ id: string }>(
+    "SELECT id FROM drafts WHERE json_extract(data, '$.ordemServicoId') = ? ORDER BY updated_at DESC",
+    ordemServicoId,
+  );
+  if (draft) return { kind: "draft", draftId: draft.id };
+  return { kind: "none" };
+}
+
+/**
+ * "Voltar a editar": turn a queued (not yet sent) inspection back into a draft
+ * with the **same id**, keeping answers, photos and readings. The signature is
+ * dropped — the content may change, so it's signed again on submit. The caller
+ * must hold the sync lock so this can't race an upload of the same inspection.
+ */
+export async function reopenAsDraft(responseId: string): Promise<LocalDraft | null> {
+  const db = await getDb();
+  const row = await db.getFirstAsync<{ data: string }>("SELECT data FROM responses WHERE id = ? AND synced = 0", responseId);
+  if (!row) return null;
+  const r = JSON.parse(row.data) as LocalResponse;
+  const draft: LocalDraft = {
+    id: r.id,
+    ordemServicoId: r.ordemServicoId,
+    templateId: r.templateId,
+    templateName: r.templateName ?? "",
+    templateVersion: r.templateVersion,
+    vehiclePlate: r.vehiclePlate,
+    vehicleChassis: r.vehicleChassis,
+    startedAt: r.startedAt,
+    currentStageId: null,
+    visitedStageIds: r.visitedStageIds,
+    ambiente: {
+      temperatura: r.ambiente?.temperatura != null ? String(r.ambiente.temperatura) : "",
+      umidade: r.ambiente?.umidade != null ? String(r.ambiente.umidade) : "",
+    },
+    horarios: r.horarios,
+    reopened: true,
+    answers: Object.fromEntries(
+      r.answers.map((a) => [
+        a.questionId,
+        {
+          value: a.value,
+          numberValue: a.numberValue,
+          textValue: a.textValue,
+          note: a.note ?? "",
+          photos: Object.fromEntries(a.photos.map((p) => [p.slotIndex, p.photo])),
+        },
+      ]),
+    ),
+  };
+  await db.withTransactionAsync(async () => {
+    await db.runAsync(
+      "INSERT OR REPLACE INTO drafts (id, data, updated_at) VALUES (?, ?, ?)",
+      draft.id,
+      JSON.stringify(draft),
+      new Date().toISOString(),
+    );
+    // Delete the queue row but keep its photo files — the draft points at them.
+    await db.runAsync("DELETE FROM responses WHERE id = ?", responseId);
+    if (r.ordem) {
+      await db.runAsync(
+        "INSERT OR REPLACE INTO ordens (id, data, cached_at) VALUES (?, ?, ?)",
+        r.ordem.id,
+        JSON.stringify(r.ordem),
+        new Date().toISOString(),
+      );
+    }
+  });
+  return draft;
+}
+
+// ---- "inspection started" events (sent when online) ----
+
+const STARTS_KEY = "pendingStarts";
+
+export async function queueStart(ordemServicoId: string): Promise<void> {
+  const list = await kvGet<string[]>(STARTS_KEY, []);
+  if (!list.includes(ordemServicoId)) await kvSet(STARTS_KEY, [...list, ordemServicoId]);
+}
+export async function listQueuedStarts(): Promise<string[]> {
+  return kvGet<string[]>(STARTS_KEY, []);
+}
+export async function clearQueuedStart(ordemServicoId: string): Promise<void> {
+  const list = await kvGet<string[]>(STARTS_KEY, []);
+  await kvSet(STARTS_KEY, list.filter((id) => id !== ordemServicoId));
 }
 
 export type StoredResponse = { response: LocalResponse; synced: boolean; createdAt: string };
@@ -185,6 +425,14 @@ export async function countPendingResponses(): Promise<number> {
   const db = await getDb();
   const row = await db.getFirstAsync<{ n: number }>(
     "SELECT count(*) AS n FROM responses WHERE synced = 0",
+  );
+  return row?.n ?? 0;
+}
+
+export async function countAttentionResponses(): Promise<number> {
+  const db = await getDb();
+  const row = await db.getFirstAsync<{ n: number }>(
+    "SELECT count(*) AS n FROM responses WHERE synced = 0 AND state = 'attention'",
   );
   return row?.n ?? 0;
 }
@@ -226,6 +474,8 @@ export type LocalDraft = {
   /** Raw ambient inputs (kept as typed) and stage start times. */
   ambiente?: { temperatura: string; umidade: string };
   horarios?: Record<string, string>;
+  /** Came back from the send queue via "Voltar a editar". */
+  reopened?: boolean;
 };
 
 export async function saveDraft(draft: LocalDraft): Promise<void> {
@@ -255,9 +505,13 @@ export async function listDrafts(): Promise<StoredDraft[]> {
   return rows.map((r) => ({ draft: JSON.parse(r.data) as LocalDraft, updatedAt: r.updated_at }));
 }
 
-export async function deleteDraft(id: string): Promise<void> {
+export async function deleteDraft(id: string, opts: { photos?: boolean } = {}): Promise<void> {
   const db = await getDb();
   await db.runAsync("DELETE FROM drafts WHERE id = ?", id);
+  if (opts.photos) {
+    await deleteDraftPhotos(id);
+    await FileSystem.deleteAsync(`${PHOTO_DIR}${id}`, { idempotent: true }).catch(() => {});
+  }
 }
 
 export async function markResponseSynced(id: string): Promise<void> {

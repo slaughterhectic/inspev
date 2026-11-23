@@ -155,7 +155,8 @@
     "crlvHint": "Optional — fill from the vehicle document; goes straight to the report.",
     "newInspectionFrom": "New inspection from this one",
     "newOsFrom": "New order from {{numero}}",
-    "followUpNote": "Re-inspection of {{numero}}."
+    "followUpNote": "Re-inspection of {{numero}}.",
+    "startedOnPhone": "Inspection in progress on {{name}}'s phone — changing the inspector will make their submission be refused."
   },
   "inspectionKind": {
     "inicial": "Initial",
@@ -296,7 +297,10 @@
       "missingFields": "Fill in the group, at least one row, one column, and the item text.",
       "generate": "Generate Questions"
     },
-    "itemCodeHint": "Item number on the form (e.g. 02.12). Empty = automatic numbering."
+    "itemCodeHint": "Item number on the form (e.g. 02.12). Empty = automatic numbering.",
+    "inUseTitle": "Checklist in use",
+    "inUseBody": "This change will be sent to {{count}} work orders in progress ({{list}}). Inspections already submitted don't change; anyone filling it in will see the new items and keep the answers already given.",
+    "inUseConfirm": "Save and send"
   },
   "checklists": {
     "title": "Checklists",
@@ -757,7 +761,7 @@
     "pickPlaceholder": "Select a checklist…",
     "pickConfirm": "Assign",
     "err": {
-      "started": "The inspection has started — this order can't change inspector.",
+      "started": "The inspection has started — this order can only move to another inspector, not back to the queue.",
       "draft": "Draft order: complete the paperwork before assigning.",
       "finished": "Finished order — can't be moved."
     },
@@ -770,7 +774,9 @@
       "reassignAction": "Move to {{to}}",
       "unassignTitle": "Take {{os}} away from {{from}}?",
       "unassignBody": "{{os}} goes back to the unassigned queue and leaves {{from}}'s app (they're notified). If they already started filling it on the phone, their submission will be rejected.",
-      "unassignAction": "Remove and send back to queue"
+      "unassignAction": "Remove and send back to queue",
+      "reassignStartedTitle": "{{from}} is inspecting {{os}} right now",
+      "reassignStartedBody": "The inspection of {{os}} has already started on {{from}}'s phone (it may be offline). If you transfer it to {{to}}, whatever {{from}} filled in will be rejected when it arrives and has to be discarded. Only transfer if you're sure {{from}} won't finish it."
     }
   }
 }

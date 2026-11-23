@@ -155,7 +155,8 @@
     "crlvHint": "Opcional — preencha a partir do documento do veículo; vai direto para o laudo.",
     "newInspectionFrom": "Nova inspeção a partir desta",
     "newOsFrom": "Nova OS a partir de {{numero}}",
-    "followUpNote": "Reinspeção referente à {{numero}}."
+    "followUpNote": "Reinspeção referente à {{numero}}.",
+    "startedOnPhone": "Inspeção em andamento no celular de {{name}} — trocar o inspetor fará o envio dele ser recusado."
   },
   "inspectionKind": {
     "inicial": "Inicial",
@@ -296,7 +297,10 @@
       "missingFields": "Preencha o grupo, ao menos uma linha, uma coluna e o texto do item.",
       "generate": "Gerar perguntas"
     },
-    "itemCodeHint": "Número do item no formulário (ex.: 02.12). Vazio = numeração automática."
+    "itemCodeHint": "Número do item no formulário (ex.: 02.12). Vazio = numeração automática.",
+    "inUseTitle": "Checklist em uso",
+    "inUseBody": "Esta alteração será enviada para {{count}} OS em andamento ({{list}}). Inspeções já enviadas não mudam; quem estiver preenchendo verá os itens novos e as respostas já dadas serão mantidas.",
+    "inUseConfirm": "Salvar e enviar"
   },
   "checklists": {
     "title": "Checklists",
@@ -757,7 +761,7 @@
     "pickPlaceholder": "Selecione o checklist…",
     "pickConfirm": "Atribuir",
     "err": {
-      "started": "A inspeção já começou — essa OS não pode mudar de inspetor.",
+      "started": "A inspeção já começou — essa OS só pode ser transferida para outro inspetor, não voltar para a fila.",
       "draft": "OS em rascunho: complete a documentação antes de atribuir.",
       "finished": "OS concluída — não pode ser movida."
     },
@@ -770,7 +774,9 @@
       "reassignAction": "Transferir para {{to}}",
       "unassignTitle": "Retirar {{os}} de {{from}}?",
       "unassignBody": "{{os}} volta para a fila sem inspetor e sai do aplicativo de {{from}}, que é avisado. Se ele já começou a preencher no celular, o envio será recusado.",
-      "unassignAction": "Retirar e voltar para a fila"
+      "unassignAction": "Retirar e voltar para a fila",
+      "reassignStartedTitle": "{{from}} está inspecionando {{os}} agora",
+      "reassignStartedBody": "A inspeção de {{os}} já foi iniciada no celular de {{from}} (pode estar sem internet). Se transferir para {{to}}, o que {{from}} preencheu será recusado quando chegar e precisará ser descartado. Só transfira se tiver certeza de que {{from}} não vai concluir."
     }
   }
 }

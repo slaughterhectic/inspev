@@ -92,23 +92,26 @@ export function templateExists(id: string): Promise<boolean> {
   );
 }
 
-/** Whether an OS exists, is assigned to this inspector, and either is still
- * open to be filled out or already holds this exact response (a legitimate
- * idempotent retry after a flaky sync — the OS has by then correctly moved
- * past "atribuida"/"em_inspecao" from that same submission, so the status
- * alone can't be the gate). Without the second branch, a completed OS would
- * reject its own retried response, not just a genuine second submission from
- * a stale local cache or a re-claimed QR. */
-export function ordemAssignedTo(osId: string, inspectorId: string, responseId: string): Promise<boolean> {
-  return db()`
-    select 1 from ordens_servico o
-    where o.id = ${osId} and o.inspetor_id = ${inspectorId}
-      and (
-        o.status in ('atribuida', 'em_inspecao')
-        or exists (select 1 from checklist_responses cr where cr.id = ${responseId} and cr.ordem_servico_id = o.id)
-      )
-    limit 1
-  `.then((rows: unknown[]) => rows.length > 0);
+/**
+ * Whether this inspector may submit this response for this OS, and if not, why.
+ * "ok" also covers an idempotent retry of a response already stored (the OS has
+ * by then moved past "atribuida"/"em_inspecao" from that same submission, so
+ * status alone can't be the gate).
+ */
+export type SubmissionGate = "ok" | "not_found" | "reassigned" | "already_inspected" | "closed";
+
+export async function submissionGate(osId: string, inspectorId: string, responseId: string): Promise<SubmissionGate> {
+  const [row] = await db()`
+    select o.inspetor_id as "inspetorId", o.status,
+      exists (select 1 from checklist_responses cr where cr.id = ${responseId} and cr.ordem_servico_id = o.id) as "sameResponse",
+      exists (select 1 from checklist_responses cr where cr.ordem_servico_id = o.id and cr.id <> ${responseId} and cr.completed_at is not null) as "otherResponse"
+    from ordens_servico o where o.id = ${osId}`;
+  if (!row) return "not_found";
+  if (row.sameResponse) return "ok";
+  if (row.inspetorId !== inspectorId) return "reassigned";
+  if (row.otherResponse) return "already_inspected";
+  if (row.status === "atribuida" || row.status === "em_inspecao") return "ok";
+  return "closed";
 }
 
 export async function listResponses(opts: {
@@ -144,7 +147,11 @@ export async function insertResponse(
   // response." Taken outside the transaction (a read-only lookup) — fine even
   // if the insert below turns out to be a no-op retry, the snapshot is just
   // unused in that case.
-  const templateSnapshot = await findTemplate(input.templateId);
+  // Include questions retired since the phone downloaded its copy, so the laudo
+  // of an inspection filled against an older version still shows every answer.
+  const templateSnapshot = await findTemplate(input.templateId, {
+    includeQuestionIds: input.answers.map((a) => a.questionId),
+  });
   // The signer's name is resolved here, server-side — never taken from the client.
   let inspectorSignature: Signature | null = null;
   if (input.inspectorSignature) {

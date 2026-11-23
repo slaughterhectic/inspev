@@ -14,7 +14,7 @@ import { QueueScreen } from "./src/screens/QueueScreen";
 import { ScanOsScreen } from "./src/screens/ScanOsScreen";
 import { FillChecklistScreen } from "./src/screens/FillChecklistScreen";
 import { PairingScreen } from "./src/screens/PairingScreen";
-import { listDrafts } from "./src/lib/offline";
+import { getLocalOrderState, listDrafts } from "./src/lib/offline";
 import { useSync } from "./src/lib/useSync";
 import { useSession } from "./src/lib/useSession";
 import type { AuthFailure } from "./src/lib/api";
@@ -105,6 +105,30 @@ function MainApp({
   const routeRef = useRef(route);
   routeRef.current = route;
 
+  /**
+   * The only way into the fill screen. One inspection per order: if this
+   * order's inspection is already waiting to send, show that instead of a new
+   * (duplicate) fill; if a draft exists, continue it.
+   */
+  const openOrder = useCallback(
+    async (ordemServicoId: string, draftId?: string) => {
+      const local = await getLocalOrderState(ordemServicoId);
+      if (local.kind === "queued") {
+        setRoute({ name: "queue" });
+        await dialog.alert(
+          "info",
+          "OS já preenchida",
+          local.state === "attention"
+            ? "Esta OS já foi preenchida e o envio precisa da sua atenção. Veja o cartão no topo de Minhas OS."
+            : "Esta OS já foi preenchida e está aguardando envio — ela será enviada automaticamente. Veja o cartão no topo de Minhas OS.",
+        );
+        return;
+      }
+      setRoute({ name: "fill", ordemServicoId, draftId: local.kind === "draft" ? local.draftId : draftId });
+    },
+    [dialog],
+  );
+
   // Android hardware/gesture back for the app-level routes. Child effects run
   // first, so this listener is called *before* the fill screen's own one: hand
   // "fill" back (return false) so FillChecklistScreen handles stage → overview →
@@ -148,7 +172,7 @@ function MainApp({
         confirmLabel: "Retomar",
         cancelLabel: "Agora não",
       });
-      if (resume) setRoute({ name: "fill", ordemServicoId: draft.ordemServicoId, draftId: draft.id });
+      if (resume) void openOrder(draft.ordemServicoId, draft.id);
     })();
   }, []);
 
@@ -171,7 +195,7 @@ function MainApp({
       <ScanOsScreen
         onClose={() => setRoute({ name: "queue" })}
         onUnauthorized={onRevoked}
-        onClaimed={(ordemServicoId) => setRoute({ name: "fill", ordemServicoId })}
+        onClaimed={(ordemServicoId) => void openOrder(ordemServicoId)}
       />
     );
   }
@@ -183,7 +207,7 @@ function MainApp({
         inspector={session.inspector}
         onSignOut={onSignOut}
         onScan={() => setRoute({ name: "scan" })}
-        onPick={(ordemServicoId, draftId) => setRoute({ name: "fill", ordemServicoId, draftId })}
+        onPick={(ordemServicoId, draftId) => void openOrder(ordemServicoId, draftId)}
       />
     </View>
   );

@@ -19,6 +19,7 @@ import { roleRoutes } from "./modules/roles";
 import { userRoutes, sessionRoutes } from "./modules/users";
 import { eventRoutes } from "./modules/events.routes";
 import { publishChange } from "./platform/events";
+import { ConflictError } from "./platform/http";
 
 /**
  * Composition root of the modular monolith. Each feature module exposes a Hono
@@ -64,6 +65,7 @@ const app = new Hono()
   .route("/events", eventRoutes);
 
 app.onError((err, c) => {
+  if (err instanceof ConflictError && err.code) return c.json({ message: err.message, code: err.code }, 409);
   if (err instanceof HTTPException) return c.json({ message: err.message }, err.status);
   console.error(err);
   return c.json({ message: "Internal Server Error" }, 500);

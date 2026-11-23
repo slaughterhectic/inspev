@@ -123,3 +123,66 @@ export const SHORT_LABEL: Record<AnswerValue, string> = {
   nao_conforme: "R",
   nao_se_aplica: "NA",
 };
+
+export type MergeSummary = { added: number; removed: number; reset: number };
+
+/**
+ * The office edited the checklist while this inspection is being filled: bring
+ * the answers over to the new version, matching **by question id** (ids are
+ * stable across edits).
+ * - unchanged question → answer kept (a numeric verdict is re-derived, since
+ *   the limits may have changed);
+ * - new question → unanswered;
+ * - removed question → its answer is dropped;
+ * - question whose type changed → that answer is reset;
+ * - photos are kept only for slots whose label is unchanged.
+ */
+export function mergeDraftWithTemplate(
+  prev: ChecklistTemplate,
+  next: ChecklistTemplate,
+  answers: Record<string, AnswerDraft>,
+): { answers: Record<string, AnswerDraft>; summary: MergeSummary } {
+  const before = new Map(prev.questions.map((q) => [q.id, q]));
+  const after = new Set(next.questions.map((q) => q.id));
+  const merged: Record<string, AnswerDraft> = {};
+  const summary: MergeSummary = { added: 0, removed: 0, reset: 0 };
+  for (const q of next.questions) {
+    const old = before.get(q.id);
+    const a = answers[q.id];
+    if (!old) {
+      summary.added++;
+      merged[q.id] = emptyDraft();
+      continue;
+    }
+    if (!a) {
+      merged[q.id] = emptyDraft();
+      continue;
+    }
+    if (old.kind !== q.kind) {
+      if (isAnswered(old, a)) summary.reset++;
+      merged[q.id] = emptyDraft();
+      continue;
+    }
+    const photos: Record<number, PhotoDraft> = {};
+    for (const [idx, p] of Object.entries(a.photos)) {
+      const i = Number(idx);
+      if (q.photoSlots[i] !== undefined && q.photoSlots[i] === old.photoSlots[i]) photos[i] = p;
+    }
+    let value = a.value;
+    if (q.kind === "numerico" && value !== "nao_se_aplica") value = numericVerdict(q, a.numberText) ?? value;
+    merged[q.id] = { ...a, value, photos };
+  }
+  for (const q of prev.questions) {
+    if (!after.has(q.id) && isAnswered(q, answers[q.id])) summary.removed++;
+  }
+  return { answers: merged, summary };
+}
+
+/** "2 itens novos · 1 removido" — for the toast after a mid-fill checklist update. */
+export function describeMerge(s: MergeSummary): string {
+  const parts: string[] = [];
+  if (s.added) parts.push(`${s.added} ${s.added === 1 ? "item novo" : "itens novos"}`);
+  if (s.removed) parts.push(`${s.removed} ${s.removed === 1 ? "resposta removida" : "respostas removidas"}`);
+  if (s.reset) parts.push(`${s.reset} ${s.reset === 1 ? "item para responder de novo" : "itens para responder de novo"}`);
+  return parts.length ? parts.join(" · ") : "respostas mantidas";
+}

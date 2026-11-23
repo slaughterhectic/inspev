@@ -255,6 +255,11 @@ export async function updateChecklist(id: string, input: UpdateChecklistTemplate
   const res = await client.checklists[":id"].$put({ param: { id }, json: input });
   return unwrap(res, ChecklistTemplate);
 }
+/** Work orders not inspected yet that would receive an edit of this checklist. */
+export async function getChecklistUsage(id: string) {
+  const res = await client.checklists[":id"].usage.$get({ param: { id } });
+  return unwrap(res, z.object({ ordens: z.array(z.object({ id: z.string(), numero: z.number() })) }));
+}
 export async function listChecklistLibrary() {
   const res = await client.checklists.library.$get();
   return unwrap(res, z.array(ChecklistLibraryEntry));

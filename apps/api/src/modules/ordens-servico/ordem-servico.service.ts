@@ -94,6 +94,7 @@ export async function createOrdem(input: NewOrdemServico): Promise<OrdemServico>
 
 export async function updateOrdem(id: string, input: UpdateOrdemServico): Promise<OrdemServico> {
   assertAssignable(input);
+  const before = await repo.findOrdem(id);
   let updated: OrdemServico | null;
   try {
     updated = await repo.updateOrdem(id, input);
@@ -102,7 +103,26 @@ export async function updateOrdem(id: string, input: UpdateOrdemServico): Promis
   }
   if (!updated) throw new NotFoundError("Ordem de serviço");
   await saveVehicleRegistration(id, input);
+  // Handing an order that was being inspected to someone else: the new
+  // inspector hasn't started it.
+  if (before?.status === "em_inspecao" && before.inspetorId !== updated.inspetorId) {
+    await repo.resetStartedStatus(id);
+  }
   return (await repo.reconcileAssignmentStatus(id)) ?? updated;
+}
+
+/**
+ * The phone opened the order to inspect it. Moves `atribuida` → `em_inspecao`
+ * so the office sees it's underway (and gets a stronger warning before moving
+ * it). Idempotent: already started, or no longer this inspector's, is a no-op
+ * that returns the order as it is — the phone sends this from a queue, maybe
+ * late, and must never fail on it.
+ */
+export async function startInspection(id: string, inspetorId: string): Promise<{ ordem: OrdemServico; started: boolean }> {
+  const ordem = await repo.findOrdem(id);
+  if (!ordem) throw new NotFoundError("Ordem de serviço");
+  const started = await repo.markInspectionStarted(id, inspetorId);
+  return { ordem: (started ?? ordem) as OrdemServico, started: !!started };
 }
 
 /** Takes an assigned (not yet started) order off its inspector, back to the queue. */

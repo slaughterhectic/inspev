@@ -36,6 +36,7 @@ import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { FieldError } from "@/components/ui/field-error";
 import { Badge } from "@/components/ui/badge";
+import { ConfirmModal } from "@/components/ui/modal";
 import { VehicleRegistrationFields, hasVehicleRegistration } from "@/components/VehicleRegistrationFields";
 import { fmtOsNumero, formatCpfCnpj, formatPlateInput, OS_STATUS_VARIANT } from "@/lib/utils";
 
@@ -110,6 +111,7 @@ export function OrdemServicoEditorPage({ mode }: { mode: "create" | "edit" }) {
   }, [laudoQ.data]);
 
   const [saving, setSaving] = useState(false);
+  const [confirmStarted, setConfirmStarted] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const { errors, validate, clear } = useFieldErrors();
 
@@ -173,8 +175,17 @@ export function OrdemServicoEditorPage({ mode }: { mode: "create" | "edit" }) {
     }
   }
 
+  // The order is being inspected on a phone: moving it to someone else means
+  // that inspector's work will be refused — confirm explicitly.
+  const startedOs = mode === "edit" && loaded.data?.status === "em_inspecao" ? loaded.data : null;
+  const movingStarted = !!startedOs && (inspetorId || null) !== (startedOs.inspetorId ?? null);
+
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    if (movingStarted) {
+      setConfirmStarted(true);
+      return;
+    }
     void save(false);
   }
 
@@ -222,6 +233,22 @@ export function OrdemServicoEditorPage({ mode }: { mode: "create" | "edit" }) {
 
   return (
     <form onSubmit={handleSubmit} className="animate-in space-y-8 pb-24">
+      <ConfirmModal
+        open={confirmStarted}
+        title={t("board.confirm.reassignStartedTitle", { os: startedOs ? fmtOsNumero(startedOs.numero) : "", from: startedOs?.inspetorNome ?? "" })}
+        description={t("board.confirm.reassignStartedBody", {
+          os: startedOs ? fmtOsNumero(startedOs.numero) : "",
+          from: startedOs?.inspetorNome ?? "",
+          to: inspectorsQ.data?.find((i) => i.id === inspetorId)?.name ?? t("workOrders.unassigned"),
+        })}
+        variant="danger"
+        loading={saving}
+        onConfirm={() => {
+          setConfirmStarted(false);
+          void save(false);
+        }}
+        onCancel={() => setConfirmStarted(false)}
+      />
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-center gap-3 min-w-0">
           <Button type="button" variant="outline" size="icon" aria-label={t("common.back")} onClick={() => navigate("/ordens-servico")} className="shrink-0">
@@ -469,6 +496,9 @@ export function OrdemServicoEditorPage({ mode }: { mode: "create" | "edit" }) {
                 <option key={ins.id} value={ins.id}>{ins.name}</option>
               ))}
             </Select>
+            {startedOs && (
+              <p className="text-xs font-medium text-atencao">{t("workOrders.startedOnPhone", { name: startedOs.inspetorNome ?? "" })}</p>
+            )}
           </div>
           <div className="space-y-2">
             <Label htmlFor="checklistTemplateId">{t("workOrders.checklistOfInspection")}</Label>

@@ -60,6 +60,9 @@ export const checklistRoutes = new Hono()
       return c.json(await service.duplicateTemplate(c.req.valid("param").id), 201);
     },
   )
+  .get("/:id/usage", requireSession, requirePermission("templates.view"), zValidator("param", idParam), async (c) => {
+    return c.json(await service.templateUsage(c.req.valid("param").id));
+  })
   .get("/:id", readAuth, zValidator("param", idParam), async (c) => {
     return c.json(await service.getTemplate(c.req.valid("param").id));
   })

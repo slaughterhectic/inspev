@@ -7,6 +7,7 @@ export function SyncBanner({
   online,
   syncing,
   error,
+  nextRetryAt,
   onSync,
 }: {
   pending: number;
@@ -14,6 +15,8 @@ export function SyncBanner({
   syncing: boolean;
   /** Reason the last push failed, if any — shown so a stuck queue isn't silent. */
   error?: string | null;
+  /** Next automatic attempt, if one is scheduled. */
+  nextRetryAt?: Date | null;
   onSync: () => void;
 }) {
   if (online && pending === 0 && !syncing) return null;
@@ -33,18 +36,23 @@ export function SyncBanner({
             ? "Sincronizando…"
             : !online
               ? pending > 0
-                ? `Offline · ${pending} aguardando envio`
-                : "Offline"
+                ? `Sem conexão · ${pending} aguardando envio — vai enviar sozinho quando a conexão voltar`
+                : "Sem conexão — você pode continuar trabalhando"
               : `${pending} ${pending === 1 ? "inspeção" : "inspeções"} aguardando envio`}
         </Text>
         {online && pending > 0 && !syncing && (
           <Pressable onPress={onSync} hitSlop={8} style={styles.action}>
             <Ionicons name="cloud-upload-outline" size={15} color={colors.primary} />
-            <Text style={styles.actionText}>Sincronizar</Text>
+            <Text style={styles.actionText}>Enviar agora</Text>
           </Pressable>
         )}
       </View>
-      {showError && <Text style={styles.error}>{error}</Text>}
+      {showError && (
+        <Text style={styles.error}>
+          {error}
+          {nextRetryAt ? ` · nova tentativa às ${nextRetryAt.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}` : ""}
+        </Text>
+      )}
     </View>
   );
 }

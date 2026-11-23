@@ -13,8 +13,11 @@ export class NotFoundError extends HTTPException {
 }
 
 export class ConflictError extends HTTPException {
-  constructor(message: string) {
+  /** Machine-readable reason, sent as `code` so clients can react (not just display). */
+  readonly code?: string;
+  constructor(message: string, code?: string) {
     super(409, { message });
+    this.code = code;
   }
 }
 

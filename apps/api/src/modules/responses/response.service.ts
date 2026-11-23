@@ -1,4 +1,4 @@
-import { NotFoundError, ValidationError } from "../../platform/http";
+import { ConflictError, NotFoundError, ValidationError } from "../../platform/http";
 import {
   MAX_PHOTO_BYTES,
   extensionForContentType,
@@ -23,11 +23,22 @@ export async function ingestResponse(
     console.warn(`[responses] ingest rejected: unknown templateId ${input.templateId} (response ${input.id})`);
     throw new ValidationError("Template desconhecido — sincronize os checklists antes de enviar.");
   }
-  // An inspection can only be pushed against an OS handed to this inspector — the
-  // OS is chosen on the device/queue from the assigned worklist, never free-form.
-  if (!(await repo.ordemAssignedTo(input.ordemServicoId, inspectorId, input.id))) {
-    console.warn(`[responses] ingest rejected: OS ${input.ordemServicoId} not assigned to inspector ${inspectorId} (response ${input.id})`);
-    throw new ValidationError("Esta ordem de serviço não está atribuída a você.");
+  // An inspection can only be pushed against an OS handed to this inspector, and
+  // an OS takes exactly one inspection. Each refusal carries a `code` the phone
+  // uses to stop retrying and show the right action (not a generic error loop).
+  const gate = await repo.submissionGate(input.ordemServicoId, inspectorId, input.id);
+  if (gate !== "ok") {
+    console.warn(`[responses] ingest rejected (${gate}): OS ${input.ordemServicoId}, inspector ${inspectorId}, response ${input.id}`);
+    switch (gate) {
+      case "not_found":
+        throw new ConflictError("Esta ordem de serviço não existe mais.", "os_not_found");
+      case "reassigned":
+        throw new ConflictError("Esta OS foi transferida para outro inspetor.", "os_reassigned");
+      case "already_inspected":
+        throw new ConflictError("Esta OS já possui uma inspeção enviada.", "os_already_inspected");
+      case "closed":
+        throw new ConflictError("Esta OS não está mais aberta para inspeção (cancelada ou concluída).", "os_closed");
+    }
   }
   try {
     const result = await repo.insertResponse(input, inspectorId);
