@@ -200,7 +200,20 @@ export async function claimOrdem(id: string, input: ClaimOrdemServico): Promise<
 }
 
 export async function deleteOrdem(id: string): Promise<void> {
-  const deleted = await repo.deleteOrdem(id);
+  let deleted: boolean;
+  try {
+    deleted = await repo.deleteOrdem(id);
+  } catch (e) {
+    // An inspection, certificate, non-conformity… still points at it: those are
+    // real records, so the OS stays — say so instead of a bare 500.
+    if ((e as { errno?: string; code?: string })?.errno === "23503" || (e as { code?: string })?.code === "23503") {
+      throw new ConflictError(
+        "Esta OS tem inspeção, certificado ou outros registros vinculados e não pode ser excluída. Cancele-a em vez de excluir.",
+        "os_com_vinculos",
+      );
+    }
+    throw e;
+  }
   if (!deleted) throw new NotFoundError("Ordem de serviço");
 }
 
