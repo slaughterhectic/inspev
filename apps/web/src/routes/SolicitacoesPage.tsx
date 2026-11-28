@@ -116,7 +116,7 @@ function SolicitacaoRow({ s }: { s: Solicitacao }) {
             <span className="font-mono text-xs text-muted-foreground">#{s.numero}</span>
             <span className="truncate font-semibold">{s.clienteNome}</span>
             <Badge variant={STATUS_VARIANT[s.status]}>{t(`solicitacoes.status.${s.status}`)}</Badge>
-            {s.ordemServicoNumero != null && <Badge variant="outline">OS {fmtOsNumero(s.ordemServicoNumero)}</Badge>}
+            {s.ordemServicoNumero != null && <Badge variant="outline">{fmtOsNumero(s.ordemServicoNumero)}</Badge>}
           </div>
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground">
             <span className="inline-flex items-center gap-1.5 font-medium text-foreground">

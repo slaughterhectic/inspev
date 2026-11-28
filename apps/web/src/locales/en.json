@@ -834,7 +834,28 @@
       "convertHint": "Converting creates the work order with this data and the same time. Without a CPF/CNPJ it opens as a draft.",
       "saved": "Changes saved",
       "rejected": "Request declined",
-      "converted": "Work order {{numero}} created"
+      "converted": "Work order {{numero}} created",
+      "received": "Received {{when}} from the website",
+      "call": "Call",
+      "openOs": "Open {{os}}",
+      "appointment": "Appointment",
+      "brasilia": "Brasília time",
+      "noDocument": "no CPF/CNPJ",
+      "convertedBanner": "Converted to {{os}} on {{when}}. It is on the schedule, ready to assign to an inspector.",
+      "verification": "Verification",
+      "fieldsTotal": "{{count}} fields",
+      "legendOcr": "{{count}} read from documents",
+      "legendManual": "{{count}} typed",
+      "legendEmpty": "{{count}} empty",
+      "notInformed": "not provided",
+      "ocrTitle": "Read automatically from the document and confirmed by the customer",
+      "manualTitle": "Typed by the customer",
+      "notSent": "not sent",
+      "docUnavailable": "File unavailable — ask the customer to bring the original.",
+      "openDoc": "Open",
+      "willOpen": "An open work order will be created at the same time, ready to assign.",
+      "willDraft": "No valid CPF/CNPJ: the work order will be created as a draft.",
+      "waText": "Olá, {{nome}}! Aqui é da Inspev, sobre o seu agendamento nº {{numero}} ({{when}})."
     },
     "hours": {
       "button": "Website hours",
@@ -858,6 +879,20 @@
         "sab": "Saturday"
       }
     },
-    "osLink": "Website request #{{numero}} · {{count}} docs"
+    "osLink": "Website request #{{numero}} · {{count}} docs",
+    "check": {
+      "docsMissing": "Documents not sent: {{docs}} — ask the customer to bring them.",
+      "docsOk": "All expected documents were sent.",
+      "noClientDoc": "No customer CPF/CNPJ — the work order will open as a draft.",
+      "badClientDoc": "Customer CPF/CNPJ is invalid — fix it before converting.",
+      "clientDocOk": "Customer CPF/CNPJ is valid.",
+      "badDriverCpf": "Driver CPF is invalid.",
+      "cnhExpired": "Driver licence expired on {{date}} (before the inspection).",
+      "cnhUnread": "Licence was sent but the driver's data wasn't read — check the document.",
+      "certExpired": "Previous certificate expired on {{date}}.",
+      "certValid": "Previous certificate valid until {{date}}.",
+      "noRenavam": "RENAVAM not provided."
+    },
+    "manualTag": "typed"
   }
 }

@@ -834,7 +834,28 @@
       "convertHint": "Ao converter, a OS é criada com estes dados e o mesmo horário. Sem CPF/CNPJ ela abre como rascunho.",
       "saved": "Alterações salvas",
       "rejected": "Pedido recusado",
-      "converted": "OS {{numero}} criada"
+      "converted": "OS {{numero}} criada",
+      "received": "Recebido em {{when}} pelo site",
+      "call": "Ligar",
+      "openOs": "Abrir {{os}}",
+      "appointment": "Agendamento",
+      "brasilia": "horário de Brasília",
+      "noDocument": "sem CPF/CNPJ",
+      "convertedBanner": "Convertido em {{os}} em {{when}}. A OS já está na agenda, pronta para atribuir a um inspetor.",
+      "verification": "Conferência",
+      "fieldsTotal": "{{count}} campos",
+      "legendOcr": "{{count}} lidos dos documentos",
+      "legendManual": "{{count}} digitados",
+      "legendEmpty": "{{count}} vazios",
+      "notInformed": "não informado",
+      "ocrTitle": "Lido automaticamente do documento e confirmado pelo cliente",
+      "manualTitle": "Digitado pelo cliente",
+      "notSent": "não enviado",
+      "docUnavailable": "Arquivo indisponível — peça ao cliente para trazer o original.",
+      "openDoc": "Abrir",
+      "willOpen": "Será criada uma OS aberta, no mesmo horário, pronta para atribuir.",
+      "willDraft": "Sem CPF/CNPJ válido: a OS será criada como rascunho.",
+      "waText": "Olá, {{nome}}! Aqui é da Inspev, sobre o seu agendamento nº {{numero}} ({{when}})."
     },
     "hours": {
       "button": "Horários do site",
@@ -858,6 +879,20 @@
         "sab": "Sábado"
       }
     },
-    "osLink": "Pedido do site nº {{numero}} · {{count}} doc."
+    "osLink": "Pedido do site nº {{numero}} · {{count}} doc.",
+    "check": {
+      "docsMissing": "Documentos não enviados: {{docs}} — peça para trazer no dia.",
+      "docsOk": "Todos os documentos esperados foram enviados.",
+      "noClientDoc": "Sem CPF/CNPJ do cliente — a OS abrirá como rascunho.",
+      "badClientDoc": "CPF/CNPJ do cliente inválido — corrija antes de converter.",
+      "clientDocOk": "CPF/CNPJ do cliente válido.",
+      "badDriverCpf": "CPF do condutor inválido.",
+      "cnhExpired": "CNH vencida em {{date}} (antes da inspeção).",
+      "cnhUnread": "CNH enviada, mas os dados do condutor não foram lidos — confira o documento.",
+      "certExpired": "Certificado anterior venceu em {{date}}.",
+      "certValid": "Certificado anterior válido até {{date}}.",
+      "noRenavam": "RENAVAM não informado."
+    },
+    "manualTag": "digitado"
   }
 }
