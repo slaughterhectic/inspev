@@ -15,7 +15,8 @@
     "home": "Home",
     "appSubtitle": "Vehicle Inspection",
     "agenda": "Schedule & assign",
-    "board": "Distribution"
+    "board": "Distribution",
+    "siteRequests": "Website requests"
   },
   "common": {
     "save": "Save",
@@ -778,5 +779,85 @@
       "reassignStartedTitle": "{{from}} is inspecting {{os}} right now",
       "reassignStartedBody": "The inspection of {{os}} has already started on {{from}}'s phone (it may be offline). If you transfer it to {{to}}, whatever {{from}} filled in will be rejected when it arrives and has to be discarded. Only transfer if you're sure {{from}} won't finish it."
     }
+  },
+  "solicitacoes": {
+    "title": "Website requests",
+    "subtitle": "Bookings customers sent from the website, with documents and automatically read data. Review and convert into a work order.",
+    "empty": "No requests here.",
+    "docsCount_one": "{{count}} document",
+    "docsCount_other": "{{count}} documents",
+    "ocrCount_one": "{{count}} field read",
+    "ocrCount_other": "{{count}} fields read",
+    "ocrTag": "read",
+    "filter": {
+      "nova": "New",
+      "convertida": "Converted",
+      "recusada": "Declined",
+      "todas": "All"
+    },
+    "status": {
+      "nova": "New",
+      "convertida": "Converted to WO",
+      "recusada": "Declined"
+    },
+    "fields": {
+      "tipoServico": "Service",
+      "clienteNome": "Customer / owner",
+      "clienteDocumento": "CPF / CNPJ",
+      "clienteTelefone": "Phone / WhatsApp",
+      "clienteEmail": "Email",
+      "motoristaNome": "Driver name",
+      "motoristaCpf": "Driver CPF",
+      "motoristaCnh": "Licence no.",
+      "motoristaCnhValidade": "Licence expiry",
+      "veiculoPlaca": "Plate",
+      "veiculoChassi": "Chassis",
+      "certNumero": "Previous certificate no.",
+      "certEmitidoEm": "Issued on",
+      "certValidade": "Valid until",
+      "observacoes": "Customer notes"
+    },
+    "detail": {
+      "heading": "Request #{{numero}}",
+      "booked": "Chosen time: {{when}}",
+      "reason": "Decline reason: {{motivo}}",
+      "ocrHint": "Fields tagged \"read\" were extracted automatically from the documents and confirmed by the customer. Check them against the originals before converting.",
+      "client": "Customer",
+      "driver": "Driver (licence)",
+      "vehicle": "Vehicle (CRLV)",
+      "previous": "Previous certificate and notes",
+      "documents": "Uploaded documents",
+      "noDocs": "The customer sent no documents.",
+      "reject": "Decline",
+      "rejectReason": "Reason for declining (kept on record)",
+      "convert": "Convert to work order",
+      "convertHint": "Converting creates the work order with this data and the same time. Without a CPF/CNPJ it opens as a draft.",
+      "saved": "Changes saved",
+      "rejected": "Request declined",
+      "converted": "Work order {{numero}} created"
+    },
+    "hours": {
+      "button": "Website hours",
+      "title": "Times offered on the website",
+      "hint": "The website only shows free times within these rules. New requests and scheduled work orders take up places.",
+      "to": "to",
+      "closed": "Closed",
+      "slot": "Slot length (min)",
+      "capacity": "Vehicles per slot",
+      "notice": "Minimum notice (h)",
+      "horizon": "Bookable ahead (days)",
+      "closedDates": "Closed dates (holidays) — YYYY-MM-DD, comma separated",
+      "saved": "Hours saved",
+      "days": {
+        "dom": "Sunday",
+        "seg": "Monday",
+        "ter": "Tuesday",
+        "qua": "Wednesday",
+        "qui": "Thursday",
+        "sex": "Friday",
+        "sab": "Saturday"
+      }
+    },
+    "osLink": "Website request #{{numero}} · {{count}} docs"
   }
 }

@@ -20,3 +20,4 @@ export * from "./certificate";
 export * from "./nonconformity";
 export * from "./instrument";
 export * from "./gov-submission";
+export * from "./solicitacao";

@@ -21,6 +21,8 @@ import { CertificatesPage } from "./routes/CertificatesPage";
 import { NonConformitiesPage } from "./routes/NonConformitiesPage";
 import { InstrumentsPage } from "./routes/InstrumentsPage";
 import { ResponseDetailPage } from "./routes/ResponseDetailPage";
+import { SolicitacoesPage } from "./routes/SolicitacoesPage";
+import { SolicitacaoDetailPage } from "./routes/SolicitacaoDetailPage";
 import { InspectorQueuePage } from "./routes/inspector/InspectorQueuePage";
 import { InspectorScanPage } from "./routes/inspector/InspectorScanPage";
 import { InspectorFillPage } from "./routes/inspector/InspectorFillPage";
@@ -39,6 +41,8 @@ const router = createBrowserRouter([
           { path: "/", element: <HomeRoute /> },
           { path: "/ordens-servico", element: <OrdensServicoListPage /> },
           { path: "/agenda", element: <SchedulePage /> },
+          { path: "/pedidos-site", element: <SolicitacoesPage /> },
+          { path: "/pedidos-site/:id", element: <SolicitacaoDetailPage /> },
           { path: "/distribuicao", element: <Navigate to="/agenda?view=quadro" replace /> },
           { path: "/ordens-servico/nova", element: <OrdemServicoEditorPage mode="create" /> },
           { path: "/ordens-servico/:id", element: <OrdemServicoEditorPage mode="edit" /> },

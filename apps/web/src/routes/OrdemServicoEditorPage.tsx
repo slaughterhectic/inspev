@@ -1,4 +1,5 @@
 import { OsTimeline } from "@/components/OsTimeline";
+import { SiteRequestLink } from "@/components/SiteRequestLink";
 import { useEffect, useRef, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
@@ -271,6 +272,7 @@ export function OrdemServicoEditorPage({ mode }: { mode: "create" | "edit" }) {
         </div>
         {mode === "edit" && loaded.data && (
           <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+            {id && <SiteRequestLink osId={id} />}
             {has("laudos.view") && (
               <>
                 <Button

@@ -15,12 +15,16 @@ import {
   PanelLeftOpen,
   LogOut,
   X,
+  Globe,
 } from "lucide-react";
 import { useSession } from "@/lib/session";
 import { LanguageSwitcher } from "@/components/LanguageSwitcher";
 import { NotificationToggle } from "@/components/WorkOrderAlerts";
 import { ExperimentalBadge } from "@/components/ExperimentalBadge";
 import { cn } from "@/lib/utils";
+import { countSolicitacoesNovas } from "@/lib/api";
+import { useAsync } from "@/hooks/useAsync";
+import { useLiveUpdates } from "@/lib/live";
 import type { Permission } from "@inspev/schema";
 
 type NavItemDef = {
@@ -30,11 +34,14 @@ type NavItemDef = {
   icon: typeof LayoutDashboard;
   permission?: Permission;
   experimental?: boolean;
+  /** Shows a live count of new website requests next to the label. */
+  countsSolicitacoes?: boolean;
 };
 
 const NAV_ITEMS: NavItemDef[] = [
   { to: "/", end: true, key: "nav.dashboard", icon: LayoutDashboard },
   { to: "/ordens-servico", key: "nav.workOrders", icon: ClipboardList, permission: "os.view" },
+  { to: "/pedidos-site", key: "nav.siteRequests", icon: Globe, permission: "os.view", countsSolicitacoes: true },
   { to: "/agenda", key: "nav.agenda", icon: CalendarDays, permission: "os.view", experimental: true },
   { to: "/checklists", key: "nav.checklists", icon: ListChecks, permission: "templates.view" },
   { to: "/certificados", key: "nav.certificates", icon: Award, permission: "certificates.view", experimental: true },
@@ -77,6 +84,10 @@ export function Sidebar({ mobileOpen = false, onMobileClose }: SidebarProps) {
   }, [mobileOpen, onMobileClose]);
 
   const canSeeAccess = has("users.manage") || has("roles.manage");
+  const canViewOs = has("os.view");
+  const novasQ = useAsync(() => (canViewOs ? countSolicitacoesNovas() : Promise.resolve({ novas: 0 })), [canViewOs]);
+  useLiveUpdates(novasQ.reload, ["solicitacoes"]);
+  const novas = novasQ.data?.novas ?? 0;
 
   const navContent = (isMobile: boolean) => (
     <aside
@@ -139,12 +150,20 @@ export function Sidebar({ mobileOpen = false, onMobileClose }: SidebarProps) {
                     {(!isMobile && collapsed && item.experimental) && (
                       <ExperimentalBadge variant="dot" className="absolute -top-1 -right-1 ring-2 ring-sidebar" />
                     )}
+                    {(!isMobile && collapsed && item.countsSolicitacoes && novas > 0) && (
+                      <span className="absolute -top-1 -right-1 size-2 rounded-full bg-primary ring-2 ring-sidebar" />
+                    )}
                   </div>
                   {(isMobile || !collapsed) && (
                     <>
                       <span className="truncate">{label}</span>
                       {item.experimental && (
                         <ExperimentalBadge size="xs" className="ml-auto shrink-0" />
+                      )}
+                      {item.countsSolicitacoes && novas > 0 && (
+                        <span className="ml-auto shrink-0 rounded-full bg-primary px-1.5 text-[11px] font-semibold tabular-nums text-primary-foreground">
+                          {novas}
+                        </span>
                       )}
                     </>
                   )}

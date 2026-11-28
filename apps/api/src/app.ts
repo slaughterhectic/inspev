@@ -18,6 +18,7 @@ import { govSubmissionRoutes } from "./modules/gov-submissions";
 import { roleRoutes } from "./modules/roles";
 import { userRoutes, sessionRoutes } from "./modules/users";
 import { eventRoutes } from "./modules/events.routes";
+import { publicAgendaRoutes, solicitacaoRoutes } from "./modules/solicitacoes";
 import { publishChange } from "./platform/events";
 import { ConflictError } from "./platform/http";
 
@@ -34,7 +35,7 @@ const app = new Hono()
     "*",
     cors({
       origin: (origin) => isOriginAllowed(origin) ?? undefined,
-      allowHeaders: ["Content-Type", "Authorization", SCHEMA_VERSION_HEADER, SESSION_HEADER],
+      allowHeaders: ["Content-Type", "Authorization", "x-upload-token", SCHEMA_VERSION_HEADER, SESSION_HEADER],
       allowMethods: ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
       credentials: true,
     }),
@@ -45,7 +46,9 @@ const app = new Hono()
     await next();
     const method = c.req.method;
     if (method === "GET" || method === "OPTIONS" || c.res.status >= 400) return;
-    const resource = new URL(c.req.url).pathname.split("/").filter(Boolean)[0] ?? "";
+    const first = new URL(c.req.url).pathname.split("/").filter(Boolean)[0] ?? "";
+    // Bookings made on the public website surface in the back-office inbox.
+    const resource = first === "public" ? "solicitacoes" : first;
     if (resource && resource !== "session") publishChange({ resource, method, at: new Date().toISOString() });
   })
   .get("/health", (c) => c.json({ status: "ok", schemaVersion: SCHEMA_VERSION }))
@@ -62,6 +65,8 @@ const app = new Hono()
   .route("/roles", roleRoutes)
   .route("/users", userRoutes)
   .route("/session", sessionRoutes)
+  .route("/solicitacoes", solicitacaoRoutes)
+  .route("/public", publicAgendaRoutes)
   .route("/events", eventRoutes);
 
 app.onError((err, c) => {

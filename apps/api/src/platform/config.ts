@@ -36,6 +36,8 @@ export const config = {
   photoDir: resolve(process.env.PHOTO_DIR ?? "var/photos"),
   // Directory where generated laudo/certificate PDFs are cached.
   pdfDir: resolve(process.env.PDF_DIR ?? "var/pdfs"),
+  // Documents drivers upload with an online booking (CRLV, CNH, certificates).
+  docDir: resolve(process.env.DOC_DIR ?? "var/docs"),
   // Public API base embedded in pairing/work-order QRs so a device/browser knows
   // where to call (e.g. https://inspev-demo.example.com/api). Empty in dev: the
   // web falls back to its own origin, and you point the phone via EXPO_PUBLIC_API_URL.
@@ -62,9 +64,20 @@ export const corsOrigins: string[] = (process.env.CORS_ORIGINS ?? "http://localh
   .map((o) => o.trim())
   .filter(Boolean);
 
+/**
+ * The public website (inspev.com) calls the booking endpoints from the driver's
+ * browser. Comma-separated in PUBLIC_SITE_ORIGINS.
+ */
+export const publicSiteOrigins: string[] = (
+  process.env.PUBLIC_SITE_ORIGINS ?? "http://localhost:4321,https://inspev.com,https://www.inspev.com"
+)
+  .split(",")
+  .map((o) => o.trim())
+  .filter(Boolean);
+
 export function isOriginAllowed(origin: string): string | null {
   if (!origin) return null;
-  if (corsOrigins.includes(origin)) return origin;
+  if (corsOrigins.includes(origin) || publicSiteOrigins.includes(origin)) return origin;
   if (/^https:\/\/.*\.vercel\.app$/.test(origin)) return origin;
   return null;
 }

@@ -43,3 +43,11 @@ export async function savePdf(objectPath: string, data: Uint8Array | ArrayBuffer
 export function readPdf(objectPath: string): BunFile {
   return Bun.file(resolveUnder(config.pdfDir, objectPath));
 }
+
+export async function saveDocumento(objectPath: string, data: ArrayBuffer): Promise<void> {
+  await Bun.write(resolveUnder(config.docDir, objectPath), data);
+}
+
+export function readDocumento(objectPath: string): BunFile {
+  return Bun.file(resolveUnder(config.docDir, objectPath));
+}

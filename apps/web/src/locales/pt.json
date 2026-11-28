@@ -15,7 +15,8 @@
     "home": "Início",
     "appSubtitle": "Inspeção Veicular",
     "agenda": "Agendar e atribuir",
-    "board": "Distribuição"
+    "board": "Distribuição",
+    "siteRequests": "Pedidos do site"
   },
   "common": {
     "save": "Salvar",
@@ -778,5 +779,85 @@
       "reassignStartedTitle": "{{from}} está inspecionando {{os}} agora",
       "reassignStartedBody": "A inspeção de {{os}} já foi iniciada no celular de {{from}} (pode estar sem internet). Se transferir para {{to}}, o que {{from}} preencheu será recusado quando chegar e precisará ser descartado. Só transfira se tiver certeza de que {{from}} não vai concluir."
     }
+  },
+  "solicitacoes": {
+    "title": "Pedidos do site",
+    "subtitle": "Agendamentos enviados pelos clientes no site, com documentos e dados lidos automaticamente. Confira e converta em OS.",
+    "empty": "Nenhum pedido aqui.",
+    "docsCount_one": "{{count}} documento",
+    "docsCount_other": "{{count}} documentos",
+    "ocrCount_one": "{{count}} campo lido",
+    "ocrCount_other": "{{count}} campos lidos",
+    "ocrTag": "lido",
+    "filter": {
+      "nova": "Novos",
+      "convertida": "Convertidos",
+      "recusada": "Recusados",
+      "todas": "Todos"
+    },
+    "status": {
+      "nova": "Novo",
+      "convertida": "Convertido em OS",
+      "recusada": "Recusado"
+    },
+    "fields": {
+      "tipoServico": "Serviço",
+      "clienteNome": "Cliente / proprietário",
+      "clienteDocumento": "CPF / CNPJ",
+      "clienteTelefone": "Telefone / WhatsApp",
+      "clienteEmail": "E-mail",
+      "motoristaNome": "Nome do condutor",
+      "motoristaCpf": "CPF do condutor",
+      "motoristaCnh": "Nº da CNH",
+      "motoristaCnhValidade": "Validade da CNH",
+      "veiculoPlaca": "Placa",
+      "veiculoChassi": "Chassi",
+      "certNumero": "Nº do certificado anterior",
+      "certEmitidoEm": "Emitido em",
+      "certValidade": "Validade",
+      "observacoes": "Observações do cliente"
+    },
+    "detail": {
+      "heading": "Pedido nº {{numero}}",
+      "booked": "Horário escolhido: {{when}}",
+      "reason": "Motivo da recusa: {{motivo}}",
+      "ocrHint": "Os campos marcados como \"lido\" foram extraídos automaticamente dos documentos e confirmados pelo cliente. Confira-os com os originais ao lado antes de converter.",
+      "client": "Cliente",
+      "driver": "Condutor (CNH)",
+      "vehicle": "Veículo (CRLV)",
+      "previous": "Certificado anterior e observações",
+      "documents": "Documentos enviados",
+      "noDocs": "O cliente não enviou documentos.",
+      "reject": "Recusar",
+      "rejectReason": "Motivo da recusa (fica registrado)",
+      "convert": "Converter em OS",
+      "convertHint": "Ao converter, a OS é criada com estes dados e o mesmo horário. Sem CPF/CNPJ ela abre como rascunho.",
+      "saved": "Alterações salvas",
+      "rejected": "Pedido recusado",
+      "converted": "OS {{numero}} criada"
+    },
+    "hours": {
+      "button": "Horários do site",
+      "title": "Horários oferecidos no site",
+      "hint": "O site só mostra horários livres dentro destas regras. Pedidos novos e OSs agendadas ocupam vagas.",
+      "to": "às",
+      "closed": "Fechado",
+      "slot": "Duração do horário (min)",
+      "capacity": "Veículos por horário",
+      "notice": "Antecedência mínima (h)",
+      "horizon": "Agenda aberta por (dias)",
+      "closedDates": "Dias fechados (feriados) — AAAA-MM-DD, separados por vírgula",
+      "saved": "Horários salvos",
+      "days": {
+        "dom": "Domingo",
+        "seg": "Segunda",
+        "ter": "Terça",
+        "qua": "Quarta",
+        "qui": "Quinta",
+        "sex": "Sexta",
+        "sab": "Sábado"
+      }
+    },
+    "osLink": "Pedido do site nº {{numero}} · {{count}} doc."
   }
 }

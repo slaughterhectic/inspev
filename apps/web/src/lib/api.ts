@@ -50,6 +50,7 @@ import {
   User,
   type LoginRequest,
 } from "@inspev/schema";
+import { AgendaConfig, Solicitacao, type UpdateSolicitacao } from "@inspev/schema";
 import { z } from "zod";
 
 export const API_URL = import.meta.env.VITE_API_URL ?? "http://localhost:3034";
@@ -492,4 +493,46 @@ export async function uploadAnswerPhoto(
     body: file,
   });
   return unwrap(res, PhotoUploadResult);
+}
+
+// ---- Online booking requests (from the public website) ----
+
+export async function listSolicitacoes() {
+  const res = await client.solicitacoes.$get();
+  return unwrap(res, z.array(Solicitacao));
+}
+export async function countSolicitacoesNovas() {
+  const res = await client.solicitacoes.contagem.$get();
+  return unwrap(res, z.object({ novas: z.number() }));
+}
+export async function getSolicitacao(id: string) {
+  const res = await client.solicitacoes[":id"].$get({ param: { id } });
+  return unwrap(res, Solicitacao);
+}
+export async function getSolicitacaoPorOs(osId: string) {
+  const res = await client.solicitacoes["por-os"][":id"].$get({ param: { id: osId } });
+  return unwrap(res, Solicitacao.nullable());
+}
+export async function updateSolicitacao(id: string, input: UpdateSolicitacao) {
+  const res = await client.solicitacoes[":id"].$put({ param: { id }, json: input });
+  return unwrap(res, Solicitacao);
+}
+export async function recusarSolicitacao(id: string, motivo: string) {
+  const res = await client.solicitacoes[":id"].recusar.$post({ param: { id }, json: { motivo } });
+  return unwrap(res, Solicitacao);
+}
+export async function converterSolicitacao(id: string) {
+  const res = await client.solicitacoes[":id"].converter.$post({ param: { id } });
+  return unwrap(res, OrdemServico);
+}
+export function fetchSolicitacaoDocumentoUrl(id: string, docId: string) {
+  return fetchAuthedBlobUrl(`/solicitacoes/${id}/documentos/${docId}`);
+}
+export async function getAgendaConfig() {
+  const res = await client.solicitacoes["agenda-config"].$get();
+  return unwrap(res, AgendaConfig);
+}
+export async function saveAgendaConfig(config: AgendaConfig) {
+  const res = await client.solicitacoes["agenda-config"].$put({ json: config });
+  return unwrap(res, AgendaConfig);
 }

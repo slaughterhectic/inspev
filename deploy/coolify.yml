@@ -41,12 +41,15 @@ services:
       DATABASE_USERNAME: inspec
       DATABASE_PASSWORD: ${SERVICE_PASSWORD_POSTGRES}
       PHOTO_DIR: /data/photos
+      # Documents drivers upload with online bookings (inspev.com → /public/solicitacoes).
+      DOC_DIR: /data/docs
       # Embedded in the pairing QR so the phone knows where to reach the API.
       # The SPA hits /api same-origin and nginx strips the prefix before
       # proxying here, so the public API base is just <web fqdn>/api.
       PUBLIC_API_URL: ${SERVICE_FQDN_WEB}/api
     volumes:
       - photos:/data/photos
+      - docs:/data/docs
 
   web:
     build:
@@ -73,3 +76,4 @@ services:
 volumes:
   pgdata:
   photos:
+  docs:
