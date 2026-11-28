@@ -55,7 +55,12 @@ export type StoredDocumento = { body: ReadableStream<Uint8Array>; size: number |
 const sb = config.supabase;
 const sbObjectUrl = (objectPath: string) =>
   `${sb.url}/storage/v1/object/${encodeURIComponent(sb.bucket)}/${objectPath.split("/").map(encodeURIComponent).join("/")}`;
-const sbHeaders = () => ({ Authorization: `Bearer ${sb.serviceKey}`, apikey: sb.serviceKey });
+// Legacy service_role keys are JWTs and go in both headers; the newer
+// "sb_secret_…" keys must only be sent as `apikey`.
+const sbHeaders = (): Record<string, string> =>
+  sb.serviceKey.startsWith("sb_secret_")
+    ? { apikey: sb.serviceKey }
+    : { Authorization: `Bearer ${sb.serviceKey}`, apikey: sb.serviceKey };
 
 export const documentoStorageKind = (): "supabase" | "disk" => (sb.url && sb.serviceKey ? "supabase" : "disk");
 
