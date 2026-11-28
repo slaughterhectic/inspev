@@ -3,9 +3,9 @@ import {
   MAX_PHOTO_BYTES,
   extensionForContentType,
   readPhoto,
+  type StoredObject,
   savePhoto,
 } from "../../platform/storage";
-import type { BunFile } from "bun";
 import type { ChecklistResponse, NewChecklistResponse, PhotoUploadResult } from "@inspev/schema";
 import * as repo from "./response.repo";
 import { patchLaudoByOs } from "../laudo/laudo.repo";
@@ -100,12 +100,12 @@ export async function storePhoto(
   if (data.byteLength > MAX_PHOTO_BYTES) throw new ValidationError("Photo exceeds the 10 MB limit.");
 
   const photoPath = `${responseId}/${questionId}/${slot}.${ext}`;
-  await savePhoto(photoPath, data);
+  await savePhoto(photoPath, data, `image/${ext === "jpg" ? "jpeg" : ext}`);
   return { photoPath };
 }
 
-export async function getPhoto(objectPath: string): Promise<BunFile> {
-  const file = readPhoto(objectPath);
-  if (!(await file.exists())) throw new NotFoundError("Photo");
-  return file;
+export async function getPhoto(objectPath: string): Promise<StoredObject> {
+  const photo = await readPhoto(objectPath);
+  if (!photo) throw new NotFoundError("Photo");
+  return photo;
 }

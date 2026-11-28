@@ -4,9 +4,9 @@ import { config } from "./config";
 import { db } from "./db";
 
 /**
- * Inspection photos are stored as plain files under `config.photoDir`, keyed by
- * a server-derived object path (`<responseId>/<questionId>/<slot>.<ext>`). Bun
- * reads and writes them natively — no object-storage service or SDK involved.
+ * Object paths are server-derived: inspection photos are
+ * `<responseId>/<questionId>/<slot>.<ext>`, booking documents
+ * `<solicitacaoId>/<docId>.<ext>`. Generated laudo PDFs are a disk cache.
  */
 const EXTENSION_BY_CONTENT_TYPE: Record<string, string> = {
   "image/jpeg": "jpg",
@@ -29,14 +29,6 @@ function resolveUnder(baseDir: string, objectPath: string): string {
   return full;
 }
 
-export async function savePhoto(objectPath: string, data: ArrayBuffer): Promise<void> {
-  await Bun.write(resolveUnder(config.photoDir, objectPath), data);
-}
-
-export function readPhoto(objectPath: string): BunFile {
-  return Bun.file(resolveUnder(config.photoDir, objectPath));
-}
-
 export async function savePdf(objectPath: string, data: Uint8Array | ArrayBuffer): Promise<void> {
   await Bun.write(resolveUnder(config.pdfDir, objectPath), data);
 }
@@ -46,16 +38,20 @@ export function readPdf(objectPath: string): BunFile {
 }
 
 /**
- * Documents uploaded with online bookings. In production they go to a private
- * Supabase Storage bucket (Render's free-plan disk is wiped on every restart);
- * without Supabase credentials (local dev) they stay on disk under DOC_DIR.
- * Reads fall back to disk so files saved before the switch still open.
+ * Inspection photos and booking documents. Render's free-plan disk is wiped on
+ * every restart, so in production they live in Supabase: a private Storage
+ * bucket when SUPABASE_SERVICE_ROLE_KEY is set, otherwise the `documento_blobs`
+ * table in the same Postgres (no extra secret). Local dev keeps plain files.
+ * Reads fall back Supabase Storage → Postgres → disk, so nothing saved under an
+ * earlier setup is lost.
  */
-export type StoredDocumento = { body: ReadableStream<Uint8Array>; size: number | null };
+export type StoredObject = { body: ReadableStream<Uint8Array>; size: number | null; contentType: string | null };
+/** @deprecated name kept for the documents module */
+export type StoredDocumento = StoredObject;
 
 const sb = config.supabase;
-const sbObjectUrl = (objectPath: string) =>
-  `${sb.url}/storage/v1/object/${encodeURIComponent(sb.bucket)}/${objectPath.split("/").map(encodeURIComponent).join("/")}`;
+const sbObjectUrl = (key: string) =>
+  `${sb.url}/storage/v1/object/${encodeURIComponent(sb.bucket)}/${key.split("/").map(encodeURIComponent).join("/")}`;
 // Legacy service_role keys are JWTs and go in both headers; the newer
 // "sb_secret_…" keys must only be sent as `apikey`.
 const sbHeaders = (): Record<string, string> =>
@@ -63,12 +59,13 @@ const sbHeaders = (): Record<string, string> =>
     ? { apikey: sb.serviceKey }
     : { Authorization: `Bearer ${sb.serviceKey}`, apikey: sb.serviceKey };
 
-export const documentoStorageKind = (): "supabase" | "db" | "disk" =>
+export const objectStorageKind = (): "supabase" | "db" | "disk" =>
   sb.url && sb.serviceKey ? "supabase" : config.docStorage === "db" ? "db" : "disk";
+export const documentoStorageKind = objectStorageKind;
 
 /** Creates the private bucket on boot if it doesn't exist yet (idempotent). */
 export async function ensureDocumentoStorage(fetchImpl: typeof fetch = fetch): Promise<void> {
-  if (documentoStorageKind() !== "supabase") return;
+  if (objectStorageKind() !== "supabase") return;
   const res = await fetchImpl(`${sb.url}/storage/v1/bucket`, {
     method: "POST",
     headers: { ...sbHeaders(), "Content-Type": "application/json" },
@@ -86,24 +83,25 @@ export async function ensureDocumentoStorage(fetchImpl: typeof fetch = fetch): P
   }
 }
 
-export async function saveDocumento(
-  objectPath: string,
-  data: ArrayBuffer,
-  contentType: string,
-  fetchImpl: typeof fetch = fetch,
-): Promise<void> {
-  if (documentoStorageKind() === "disk") {
-    await Bun.write(resolveUnder(config.docDir, objectPath), data);
+/** `key` is the object's name in Supabase/Postgres; `diskDir`+`path` its local file. */
+type Loc = { key: string; diskDir: string; path: string };
+const docLoc = (path: string): Loc => ({ key: path, diskDir: config.docDir, path });
+const photoLoc = (path: string): Loc => ({ key: `fotos/${path}`, diskDir: config.photoDir, path });
+
+async function putObject(loc: Loc, data: ArrayBuffer, contentType: string, fetchImpl: typeof fetch): Promise<void> {
+  const kind = objectStorageKind();
+  if (kind === "disk") {
+    await Bun.write(resolveUnder(loc.diskDir, loc.path), data);
     return;
   }
-  if (documentoStorageKind() === "db") {
+  if (kind === "db") {
     await db()`
       insert into documento_blobs (path, content_type, data)
-      values (${objectPath}, ${contentType}, ${new Uint8Array(data)})
+      values (${loc.key}, ${contentType}, ${new Uint8Array(data)})
       on conflict (path) do update set data = excluded.data, content_type = excluded.content_type`;
     return;
   }
-  const res = await fetchImpl(sbObjectUrl(objectPath), {
+  const res = await fetchImpl(sbObjectUrl(loc.key), {
     method: "POST",
     headers: { ...sbHeaders(), "Content-Type": contentType, "x-upsert": "true", "Cache-Control": "private, max-age=3600" },
     body: data,
@@ -111,24 +109,41 @@ export async function saveDocumento(
   if (!res.ok) throw new Error(`Supabase Storage upload failed (${res.status} ${await res.text()})`);
 }
 
-export async function readDocumento(objectPath: string, fetchImpl: typeof fetch = fetch): Promise<StoredDocumento | null> {
-  if (documentoStorageKind() === "supabase") {
-    const res = await fetchImpl(sbObjectUrl(objectPath), { headers: sbHeaders() });
+async function getObject(loc: Loc, fetchImpl: typeof fetch): Promise<StoredObject | null> {
+  if (objectStorageKind() === "supabase") {
+    const res = await fetchImpl(sbObjectUrl(loc.key), { headers: sbHeaders() });
     if (res.ok && res.body) {
       const len = Number(res.headers.get("content-length"));
-      return { body: res.body, size: Number.isFinite(len) && len > 0 ? len : null };
+      return { body: res.body, size: Number.isFinite(len) && len > 0 ? len : null, contentType: res.headers.get("content-type") };
     }
-    if (res.status !== 400 && res.status !== 404) {
-      throw new Error(`Supabase Storage download failed (${res.status})`);
+    if (res.status !== 400 && res.status !== 404) throw new Error(`Supabase Storage download failed (${res.status})`);
+  }
+  if (objectStorageKind() !== "disk") {
+    const [row] = await db()`select data, content_type as "contentType" from documento_blobs where path = ${loc.key}`;
+    if (row?.data) {
+      const bytes = row.data instanceof Uint8Array ? row.data : new Uint8Array(row.data);
+      return { body: new Blob([bytes]).stream(), size: bytes.byteLength, contentType: row.contentType ?? null };
     }
   }
-  // Postgres (also the place files lived before Supabase Storage was set up)
-  const [row] = await db()`select data from documento_blobs where path = ${objectPath}`;
-  if (row?.data) {
-    const bytes = row.data instanceof Uint8Array ? row.data : new Uint8Array(row.data);
-    return { body: new Blob([bytes]).stream(), size: bytes.byteLength };
-  }
-  const file = Bun.file(resolveUnder(config.docDir, objectPath));
+  const file = Bun.file(resolveUnder(loc.diskDir, loc.path));
   if (!(await file.exists())) return null;
-  return { body: file.stream(), size: file.size };
+  return { body: file.stream(), size: file.size, contentType: file.type || null };
+}
+
+export const saveDocumento = (path: string, data: ArrayBuffer, contentType: string, fetchImpl: typeof fetch = fetch) =>
+  putObject(docLoc(path), data, contentType, fetchImpl);
+export const readDocumento = (path: string, fetchImpl: typeof fetch = fetch) => getObject(docLoc(path), fetchImpl);
+
+export const savePhoto = (path: string, data: ArrayBuffer, contentType: string, fetchImpl: typeof fetch = fetch) =>
+  putObject(photoLoc(path), data, contentType, fetchImpl);
+export const readPhoto = (path: string, fetchImpl: typeof fetch = fetch) => getObject(photoLoc(path), fetchImpl);
+
+/** Whole photo as bytes (for embedding in the laudo PDF). */
+export async function readPhotoBytes(path: string): Promise<{ bytes: Uint8Array; contentType: string } | null> {
+  const obj = await readPhoto(path);
+  if (!obj) return null;
+  const bytes = new Uint8Array(await new Response(obj.body).arrayBuffer());
+  const ext = path.split(".").pop()?.toLowerCase();
+  const fallback = ext === "png" ? "image/png" : ext === "webp" ? "image/webp" : "image/jpeg";
+  return { bytes, contentType: obj.contentType?.startsWith("image/") ? obj.contentType : fallback };
 }

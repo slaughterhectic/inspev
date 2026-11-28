@@ -61,3 +61,17 @@ describe("document storage on Supabase", () => {
     expect(await storage.readDocumento("nao/existe.pdf", f)).toBeNull();
   });
 });
+
+describe("photos share the same storage", () => {
+  test("photos are namespaced under fotos/ in Supabase", async () => {
+    const { f, calls } = fakeFetch(() => new Response("{}", { status: 200 }));
+    await storage.savePhoto("resp/q/0.jpg", new ArrayBuffer(3), "image/jpeg", f);
+    expect(calls[0]!.url).toBe("https://abc.supabase.co/storage/v1/object/documentos/fotos/resp/q/0.jpg");
+    expect((calls[0]!.init!.headers as Record<string, string>)["Content-Type"]).toBe("image/jpeg");
+  });
+  test("reading a photo returns its content type", async () => {
+    const { f } = fakeFetch(() => new Response("jpg", { status: 200, headers: { "content-type": "image/jpeg", "content-length": "3" } }));
+    const p = await storage.readPhoto("resp/q/0.jpg", f);
+    expect(p?.contentType).toBe("image/jpeg");
+  });
+});

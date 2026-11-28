@@ -74,9 +74,9 @@ export const responseRoutes = new Hono()
     async (c) => {
       const { responseId, questionId, file } = c.req.valid("param");
       const photo = await service.getPhoto(`${responseId}/${questionId}/${file}`);
-      return c.body(photo.stream(), 200, {
-        "Content-Type": photo.type || "application/octet-stream",
-        "Content-Length": String(photo.size),
+      return c.body(photo.body, 200, {
+        "Content-Type": photo.contentType || "application/octet-stream",
+        ...(photo.size != null && { "Content-Length": String(photo.size) }),
         "Cache-Control": "private, max-age=3600",
       });
     },

@@ -12,7 +12,7 @@ import {
   type Question,
   type Signature,
 } from "@inspev/schema";
-import { readPhoto } from "../storage";
+import { readPhotoBytes } from "../storage";
 
 /**
  * Renders a laudo as the INSPEV paper form it digitizes (FORM-TEC-002.1 and
@@ -396,10 +396,9 @@ function SignatureBlock({ role, sig, fallbackName }: { role: string; sig: Signat
 
 async function photoDataUri(photoPath: string): Promise<string | null> {
   try {
-    const file = readPhoto(photoPath);
-    if (!(await file.exists())) return null;
-    const b64 = Buffer.from(await file.arrayBuffer()).toString("base64");
-    return `data:${file.type || "image/jpeg"};base64,${b64}`;
+    const photo = await readPhotoBytes(photoPath);
+    if (!photo) return null;
+    return `data:${photo.contentType};base64,${Buffer.from(photo.bytes).toString("base64")}`;
   } catch {
     return null;
   }
