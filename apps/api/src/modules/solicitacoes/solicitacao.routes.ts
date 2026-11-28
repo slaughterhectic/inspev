@@ -93,9 +93,9 @@ export const solicitacaoRoutes = new Hono()
   .get("/:id/documentos/:docId", requirePermission("os.view"), zValidator("param", docParam), async (c) => {
     const { id, docId } = c.req.valid("param");
     const doc = await service.getDocumento(id, docId);
-    return c.body(doc.file.stream(), 200, {
+    return c.body(doc.body, 200, {
       "Content-Type": doc.contentType,
-      "Content-Length": String(doc.file.size),
+      ...(doc.size != null && { "Content-Length": String(doc.size) }),
       "Content-Disposition": `inline; filename="${encodeURIComponent(doc.nome)}"`,
       "Cache-Control": "private, max-age=3600",
       "X-Content-Type-Options": "nosniff",

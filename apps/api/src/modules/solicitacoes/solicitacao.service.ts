@@ -131,7 +131,7 @@ export async function attachDocumento(
 
   const id = randomUUID();
   const path = `${solicitacaoId}/${id}.${EXT[contentType]}`;
-  await saveDocumento(path, data);
+  await saveDocumento(path, data, contentType);
   const safeName = nome.replace(/[^\p{L}\p{N} ._()-]/gu, "_").slice(0, 120) || `${tipo}.${EXT[contentType]}`;
   await repo.insertDocumento({ id, solicitacaoId, tipo, nome: safeName, contentType, tamanho: data.byteLength, path });
   return { id };
@@ -171,9 +171,9 @@ export async function recusarSolicitacao(id: string, motivo: string): Promise<So
 export async function getDocumento(solicitacaoId: string, docId: string) {
   const doc = await repo.findDocumento(solicitacaoId, docId);
   if (!doc) throw new NotFoundError("Documento");
-  const file = readDocumento(doc.path);
-  if (!(await file.exists())) throw new NotFoundError("Documento");
-  return { file, nome: doc.nome, contentType: doc.contentType };
+  const stored = await readDocumento(doc.path);
+  if (!stored) throw new NotFoundError("Documento");
+  return { ...stored, nome: doc.nome, contentType: doc.contentType };
 }
 
 /** Everything that doesn't fit an OS column goes into its notes, so nothing is lost. */

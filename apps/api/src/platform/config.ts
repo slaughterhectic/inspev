@@ -38,6 +38,13 @@ export const config = {
   pdfDir: resolve(process.env.PDF_DIR ?? "var/pdfs"),
   // Documents drivers upload with an online booking (CRLV, CNH, certificates).
   docDir: resolve(process.env.DOC_DIR ?? "var/docs"),
+  // Supabase Storage for those documents in production (private bucket). The
+  // service-role key stays server-side only; unset in dev → local disk.
+  supabase: {
+    url: (process.env.SUPABASE_URL ?? "").replace(/\/+$/, ""),
+    serviceKey: process.env.SUPABASE_SERVICE_ROLE_KEY ?? "",
+    bucket: process.env.DOC_BUCKET ?? "documentos",
+  },
   // Public API base embedded in pairing/work-order QRs so a device/browser knows
   // where to call (e.g. https://inspev-demo.example.com/api). Empty in dev: the
   // web falls back to its own origin, and you point the phone via EXPO_PUBLIC_API_URL.

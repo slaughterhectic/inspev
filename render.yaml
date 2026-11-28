@@ -28,3 +28,11 @@ services:
         value: "https://*.vercel.app,http://localhost:5173,http://localhost:5174"
       - key: PHOTO_DIR
         value: /var/photos
+      # Booking documents go to a private Supabase Storage bucket (created on
+      # boot). Set both in the Render dashboard; never commit the key.
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_SERVICE_ROLE_KEY
+        sync: false
+      - key: DOC_BUCKET
+        value: documentos
