@@ -45,6 +45,9 @@ export const config = {
     serviceKey: process.env.SUPABASE_SERVICE_ROLE_KEY ?? "",
     bucket: process.env.DOC_BUCKET ?? "documentos",
   },
+  // Where booking documents live when Supabase Storage isn't configured:
+  // "db" (Postgres, survives restarts) or "disk". Defaults to db in production.
+  docStorage: process.env.DOC_STORAGE ?? (process.env.NODE_ENV === "production" ? "db" : "disk"),
   // Public API base embedded in pairing/work-order QRs so a device/browser knows
   // where to call (e.g. https://inspev-demo.example.com/api). Empty in dev: the
   // web falls back to its own origin, and you point the phone via EXPO_PUBLIC_API_URL.

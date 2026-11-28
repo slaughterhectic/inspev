@@ -1,6 +1,7 @@
 import { join, normalize, sep } from "node:path";
 import type { BunFile } from "bun";
 import { config } from "./config";
+import { db } from "./db";
 
 /**
  * Inspection photos are stored as plain files under `config.photoDir`, keyed by
@@ -62,7 +63,8 @@ const sbHeaders = (): Record<string, string> =>
     ? { apikey: sb.serviceKey }
     : { Authorization: `Bearer ${sb.serviceKey}`, apikey: sb.serviceKey };
 
-export const documentoStorageKind = (): "supabase" | "disk" => (sb.url && sb.serviceKey ? "supabase" : "disk");
+export const documentoStorageKind = (): "supabase" | "db" | "disk" =>
+  sb.url && sb.serviceKey ? "supabase" : config.docStorage === "db" ? "db" : "disk";
 
 /** Creates the private bucket on boot if it doesn't exist yet (idempotent). */
 export async function ensureDocumentoStorage(fetchImpl: typeof fetch = fetch): Promise<void> {
@@ -94,6 +96,13 @@ export async function saveDocumento(
     await Bun.write(resolveUnder(config.docDir, objectPath), data);
     return;
   }
+  if (documentoStorageKind() === "db") {
+    await db()`
+      insert into documento_blobs (path, content_type, data)
+      values (${objectPath}, ${contentType}, ${new Uint8Array(data)})
+      on conflict (path) do update set data = excluded.data, content_type = excluded.content_type`;
+    return;
+  }
   const res = await fetchImpl(sbObjectUrl(objectPath), {
     method: "POST",
     headers: { ...sbHeaders(), "Content-Type": contentType, "x-upsert": "true", "Cache-Control": "private, max-age=3600" },
@@ -112,6 +121,12 @@ export async function readDocumento(objectPath: string, fetchImpl: typeof fetch 
     if (res.status !== 400 && res.status !== 404) {
       throw new Error(`Supabase Storage download failed (${res.status})`);
     }
+  }
+  // Postgres (also the place files lived before Supabase Storage was set up)
+  const [row] = await db()`select data from documento_blobs where path = ${objectPath}`;
+  if (row?.data) {
+    const bytes = row.data instanceof Uint8Array ? row.data : new Uint8Array(row.data);
+    return { body: new Blob([bytes]).stream(), size: bytes.byteLength };
   }
   const file = Bun.file(resolveUnder(config.docDir, objectPath));
   if (!(await file.exists())) return null;
