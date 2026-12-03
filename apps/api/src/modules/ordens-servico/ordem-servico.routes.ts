@@ -1,7 +1,7 @@
 import { Hono } from "hono";
 import { zValidator } from "@hono/zod-validator";
 import { z } from "zod";
-import { AssignOrdemServico, ClaimOrdemServico, NewOrdemServico, RescheduleOrdem, UpdateOrdemServico } from "@inspev/schema";
+import { ArrangeFila, AssignOrdemServico, ClaimOrdemServico, NewOrdemServico, RescheduleOrdem, SetPrioridade, UpdateOrdemServico } from "@inspev/schema";
 import { actorFrom, listOsEvents, recordOsEvent } from "../../platform/audit";
 import { requireSession, requirePermission } from "../../platform/session";
 import { deviceOrSessionAuth, resolveInspectorId } from "../../platform/dual-auth";
@@ -54,6 +54,11 @@ export const ordemServicoRoutes = new Hono()
   .get("/:id", requireSession, requirePermission("os.view"), zValidator("param", idParam), async (c) => {
     return c.json(await service.getOrdem(c.req.valid("param").id));
   })
+  // Must precede `PUT /:id`, which would take "fila" for an id.
+  .put("/fila", requireSession, requirePermission("os.assign"), zValidator("json", ArrangeFila), async (c) => {
+    const { inspetorId, ordemIds } = c.req.valid("json");
+    return c.json(await service.arrangeFila(inspetorId, ordemIds, await actorFrom(c)));
+  })
   .put(
     "/:id",
     requireSession,
@@ -88,6 +93,19 @@ export const ordemServicoRoutes = new Hono()
     async (c) => {
       const before = await service.getOrdem(c.req.valid("param").id);
       const updated = await service.unassignOrdem(c.req.valid("param").id);
+      await service.auditOsChange(before, updated, await actorFrom(c));
+      return c.json(updated);
+    },
+  )
+  .put(
+    "/:id/prioridade",
+    requireSession,
+    requirePermission("os.assign"),
+    zValidator("param", idParam),
+    zValidator("json", SetPrioridade),
+    async (c) => {
+      const before = await service.getOrdem(c.req.valid("param").id);
+      const updated = await service.setPrioridade(c.req.valid("param").id, c.req.valid("json").prioridade);
       await service.auditOsChange(before, updated, await actorFrom(c));
       return c.json(updated);
     },

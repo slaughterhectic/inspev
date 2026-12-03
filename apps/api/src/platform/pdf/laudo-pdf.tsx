@@ -720,7 +720,7 @@ export function renderChecklistPreviewPdf(template: ChecklistTemplate): Promise<
       id: template.id, numero: 1, status: "rascunho", tipoServico: template.serviceType ?? "outro", modalidade: null,
       clienteNome: "", clienteDocumento: null, clienteContato: null, veiculoPlaca: null, veiculoChassi: null,
       veiculoDescricao: null, inspetorId: null, checklistTemplateId: template.id, agendadaPara: null,
-      observacoes: null, createdAt: now, updatedAt: now, inspetorNome: null, checklistNome: template.name,
+      observacoes: null, prioridade: "normal", filaPosicao: null, createdAt: now, updatedAt: now, inspetorNome: null, checklistNome: template.name,
     },
     laudo: {
       id: template.id, ordemServicoId: template.id, proprietarioNome: null, proprietarioDocumento: null, chassi: null,

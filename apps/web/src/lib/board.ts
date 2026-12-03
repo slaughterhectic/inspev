@@ -30,3 +30,17 @@ export function planAssign(
   if (lane === QUEUE) return { kind: "unassign" };
   return { kind: "assign", inspetorId: lane, needsChecklist: !os.checklistTemplateId };
 }
+
+/**
+ * Reordering inside one inspector's lane: `ids` is the lane top to bottom.
+ * Dropping onto a card takes that card's place — moving down lands after
+ * it, moving up lands before it. Returns null when nothing changes.
+ */
+export function planReorder(ids: string[], activeId: string, overId: string): string[] | null {
+  const from = ids.indexOf(activeId);
+  const to = ids.indexOf(overId);
+  if (from < 0 || to < 0 || from === to) return null;
+  const next = ids.filter((id) => id !== activeId);
+  next.splice(to, 0, activeId);
+  return next;
+}

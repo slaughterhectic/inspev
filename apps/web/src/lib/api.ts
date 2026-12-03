@@ -38,6 +38,7 @@ import {
   SESSION_HEADER,
   SessionInfo,
   type SignatureDrawing,
+  type Prioridade,
   UpdateChecklistTemplate,
   UpdateGovSubmission,
   UpdateInspector,
@@ -322,6 +323,15 @@ export async function unassignOrdem(id: string) {
 export async function rescheduleOrdem(id: string, input: { agendadaPara: Date | null; inspetorId?: string }) {
   const res = await client["ordens-servico"][":id"].reschedule.$post({ param: { id }, json: input });
   return unwrap(res, OrdemServico);
+}
+export async function setPrioridadeOrdem(id: string, prioridade: Prioridade) {
+  const res = await client["ordens-servico"][":id"].prioridade.$put({ param: { id }, json: { prioridade } });
+  return unwrap(res, OrdemServico);
+}
+/** Saves one inspector's arranged queue, first to last. */
+export async function arrangeFila(inspetorId: string, ordemIds: string[]) {
+  const res = await client["ordens-servico"].fila.$put({ json: { inspetorId, ordemIds } });
+  return unwrap(res, z.array(OrdemServicoSummary));
 }
 /** Inspector-mode (web): my assigned queue. */
 export async function listAssignedOrdens() {

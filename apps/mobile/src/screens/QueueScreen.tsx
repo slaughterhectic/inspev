@@ -3,7 +3,7 @@ import { ActivityIndicator, FlatList, Image, Pressable, RefreshControl, StyleShe
 import { SafeAreaView } from "react-native-safe-area-context";
 import { StatusBar } from "expo-status-bar";
 import { Ionicons } from "@expo/vector-icons";
-import { OS_STATUS_LABELS, SERVICE_TYPE_LABELS, type OrdemServicoSummary } from "@inspev/schema";
+import { OS_STATUS_LABELS, PRIORIDADE_LABELS, SERVICE_TYPE_LABELS, type OrdemServicoSummary } from "@inspev/schema";
 import {
   deleteResponse,
   getCachedOrdens,
@@ -340,7 +340,7 @@ export function QueueScreen({
                 : "Sem OS salvas. Conecte-se para baixar a lista."}
             </Text>
           }
-          renderItem={({ item }) => {
+          renderItem={({ item, index }) => {
             const started = item.status === "em_inspecao";
             const stored = draftByOs.get(item.id);
             const draftId = stored?.draft.id;
@@ -354,7 +354,29 @@ export function QueueScreen({
                 onPress={() => onPick(item.id, draftId)}
               >
                 <View style={styles.cardTop}>
-                  <Text style={styles.plate}>{osVehicle(item)}</Text>
+                  <View style={styles.plateRow}>
+                    <View style={styles.posBubble}>
+                      <Text style={styles.posText}>{index + 1}</Text>
+                    </View>
+                    <Text style={styles.plate}>{osVehicle(item)}</Text>
+                    {(item.prioridade === "urgente" || item.prioridade === "alta") && (
+                      <View
+                        style={[
+                          styles.prioPill,
+                          { backgroundColor: item.prioridade === "urgente" ? answerTint.nao_conforme : answerTint.atencao },
+                        ]}
+                      >
+                        <Text
+                          style={[
+                            styles.prioText,
+                            { color: item.prioridade === "urgente" ? answerColor.nao_conforme : answerColor.atencao },
+                          ]}
+                        >
+                          {PRIORIDADE_LABELS[item.prioridade]}
+                        </Text>
+                      </View>
+                    )}
+                  </View>
                   <View style={[styles.pill, { backgroundColor: started ? answerTint.atencao : colors.surfaceAlt }]}>
                     <Text style={[styles.pillText, { color: started ? answerColor.atencao : colors.textMuted }]}>
                       {OS_STATUS_LABELS[item.status]}
@@ -454,6 +476,11 @@ const styles = StyleSheet.create({
   cardPressed: { opacity: 0.7, transform: [{ scale: 0.99 }] },
   cardTop: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   plate: { fontSize: 19, fontFamily: fonts.bold, color: colors.text, letterSpacing: 1 },
+  plateRow: { flexDirection: "row", alignItems: "center", gap: 8, flexShrink: 1 },
+  posBubble: { width: 24, height: 24, borderRadius: 12, backgroundColor: colors.primary, alignItems: "center", justifyContent: "center" },
+  posText: { color: "#fff", fontSize: 12, fontFamily: fonts.bold },
+  prioPill: { borderRadius: 6, paddingHorizontal: 6, paddingVertical: 2 },
+  prioText: { fontSize: 11, fontFamily: fonts.bold, textTransform: "uppercase" },
   client: { fontSize: 15, fontFamily: fonts.semibold, color: colors.text },
   metaRow: { flexDirection: "row", alignItems: "center", gap: 8, marginTop: 2 },
   meta: { color: colors.textMuted, fontSize: 13, fontFamily: fonts.medium, flexShrink: 1 },

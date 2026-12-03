@@ -40,6 +40,7 @@ import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import { Portal } from "@/components/ui/portal";
 import { ScheduleBadge } from "@/components/ScheduleBadge";
+import { PriorityBadge } from "@/components/Priority";
 import { useLiveUpdates } from "@/lib/live";
 import { fmtOsNumero, OS_STATUS_VARIANT } from "@/lib/utils";
 
@@ -171,6 +172,7 @@ export function OrdensServicoListPage() {
                         {t(`status.${os.status}`)}
                       </Badge>
                       <ScheduleBadge when={os.agendadaPara} status={os.status} />
+                      <PriorityBadge value={os.prioridade} />
                     </div>
 
                     <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">

@@ -1,5 +1,5 @@
-import { test, expect } from "bun:test";
-import { planAssign, QUEUE } from "./board";
+import { describe, test, expect } from "bun:test";
+import { planAssign, QUEUE, planReorder } from "./board";
 
 const A = "00000000-0000-0000-0000-0000000000aa";
 const B = "00000000-0000-0000-0000-0000000000bb";
@@ -28,4 +28,14 @@ test("in-progress, draft and finished orders can't move", () => {
 
 test("an order being inspected can move to another inspector, flagged as started", () => {
   expect(planAssign({ status: "em_inspecao", inspetorId: A, checklistTemplateId: "t" }, B)).toEqual({ kind: "assign", inspetorId: B, needsChecklist: false, started: true });
+});
+
+describe("planReorder", () => {
+  const ids = ["a", "b", "c", "d"];
+  test("moving down lands after the target", () => expect(planReorder(ids, "a", "c")).toEqual(["b", "c", "a", "d"]));
+  test("moving up lands before the target", () => expect(planReorder(ids, "d", "b")).toEqual(["a", "d", "b", "c"]));
+  test("onto itself or unknown ids is a no-op", () => {
+    expect(planReorder(ids, "b", "b")).toBeNull();
+    expect(planReorder(ids, "x", "b")).toBeNull();
+  });
 });

@@ -1,5 +1,5 @@
 import { db } from "../../platform/db";
-import type { NewOrdemServico, OrdemServico, OrdemServicoSummary, UpdateOrdemServico } from "@inspev/schema";
+import type { NewOrdemServico, OrdemServico, OrdemServicoSummary, Prioridade, UpdateOrdemServico } from "@inspev/schema";
 
 /**
  * Data-access layer for service orders. Columns are aliased to camelCase so
@@ -24,6 +24,8 @@ const OS_COLUMNS = `
   checklist_template_id as "checklistTemplateId",
   agendada_para         as "agendadaPara",
   observacoes,
+  prioridade,
+  fila_posicao          as "filaPosicao",
   created_at            as "createdAt",
   updated_at            as "updatedAt"`;
 
@@ -43,6 +45,8 @@ const OS_COLUMNS_Q = `
   o.checklist_template_id as "checklistTemplateId",
   o.agendada_para         as "agendadaPara",
   o.observacoes,
+  o.prioridade,
+  o.fila_posicao          as "filaPosicao",
   o.created_at            as "createdAt",
   o.updated_at            as "updatedAt"`;
 
@@ -83,7 +87,9 @@ export async function listAssignedTo(inspectorId: string): Promise<OrdemServicoS
     ${sql.unsafe(SUMMARY_JOIN)}
     where o.inspetor_id = ${inspectorId}
       and o.status in ('atribuida','em_inspecao')
-    order by o.agendada_para asc nulls last, o.numero desc`;
+    order by o.fila_posicao asc nulls last,
+      case o.prioridade when 'urgente' then 0 when 'alta' then 1 when 'normal' then 2 else 3 end,
+      o.agendada_para asc nulls last, o.numero asc`;
 }
 
 export async function insertOrdem(input: NewOrdemServico): Promise<OrdemServico> {
@@ -92,13 +98,13 @@ export async function insertOrdem(input: NewOrdemServico): Promise<OrdemServico>
     insert into ordens_servico (
       status, tipo_servico, modalidade, cliente_nome, cliente_documento, cliente_contato,
       veiculo_placa, veiculo_chassi, veiculo_descricao, inspetor_id, checklist_template_id,
-      agendada_para, observacoes
+      agendada_para, observacoes, prioridade
     ) values (
       ${input.status ?? "aberta"}, ${input.tipoServico}, ${input.modalidade ?? null}, ${input.clienteNome},
       ${input.clienteDocumento ?? null}, ${input.clienteContato ?? null},
       ${input.veiculoPlaca ?? null}, ${input.veiculoChassi ?? null}, ${input.veiculoDescricao ?? null},
       ${input.inspetorId ?? null}, ${input.checklistTemplateId ?? null},
-      ${input.agendadaPara ?? null}, ${input.observacoes ?? null}
+      ${input.agendadaPara ?? null}, ${input.observacoes ?? null}, ${input.prioridade ?? "normal"}
     )
     returning ${sql.unsafe(OS_COLUMNS)}`;
   return ordem;
@@ -113,7 +119,8 @@ export async function updateOrdem(id: string, input: UpdateOrdemServico): Promis
   const sql = db();
   const [ordem] = await sql`
     update ordens_servico
-    set tipo_servico          = ${input.tipoServico},
+    set fila_posicao          = case when inspetor_id is distinct from ${input.inspetorId ?? null}::uuid then null else fila_posicao end,
+        tipo_servico          = ${input.tipoServico},
         modalidade            = ${input.modalidade ?? null},
         cliente_nome          = ${input.clienteNome},
         cliente_documento     = ${input.clienteDocumento ?? null},
@@ -125,6 +132,7 @@ export async function updateOrdem(id: string, input: UpdateOrdemServico): Promis
         checklist_template_id = ${input.checklistTemplateId ?? null},
         agendada_para         = ${input.agendadaPara ?? null},
         observacoes           = ${input.observacoes ?? null},
+        prioridade            = coalesce(${input.prioridade ?? null}, prioridade),
         status                = coalesce(${input.status ?? null}, status),
         updated_at            = now()
     where id = ${id}
@@ -141,7 +149,8 @@ export async function assignOrdem(
   const sql = db();
   const [ordem] = await sql`
     update ordens_servico
-    set inspetor_id           = ${inspetorId},
+    set fila_posicao          = case when inspetor_id is distinct from ${inspetorId}::uuid then null else fila_posicao end,
+        inspetor_id           = ${inspetorId},
         checklist_template_id = ${checklistTemplateId},
         status                = 'atribuida',
         updated_at            = now()
@@ -159,9 +168,10 @@ export async function claimOrdem(id: string, inspetorId: string): Promise<OrdemS
   const sql = db();
   const [ordem] = await sql`
     update ordens_servico
-    set inspetor_id = ${inspetorId},
-        status      = 'atribuida',
-        updated_at  = now()
+    set inspetor_id  = ${inspetorId},
+        fila_posicao = null,
+        status       = 'atribuida',
+        updated_at   = now()
     where id = ${id} and inspetor_id is null
     returning ${sql.unsafe(OS_COLUMNS)}`;
   return ordem ?? null;
@@ -210,7 +220,7 @@ export async function unassignOrdem(id: string): Promise<OrdemServico | null> {
   const sql = db();
   const [ordem] = await sql`
     update ordens_servico
-    set inspetor_id = null, status = 'aberta', updated_at = now()
+    set inspetor_id = null, fila_posicao = null, status = 'aberta', updated_at = now()
     where id = ${id} and status = 'atribuida'
     returning ${sql.unsafe(OS_COLUMNS)}`;
   return ordem ?? null;
@@ -234,4 +244,35 @@ export async function reconcileAssignmentStatus(id: string): Promise<OrdemServic
     where id = ${id}
     returning ${sql.unsafe(OS_COLUMNS)}`;
   return ordem ?? null;
+}
+
+/** Board: an order's priority. */
+export async function setPrioridade(id: string, prioridade: Prioridade): Promise<OrdemServico | null> {
+  const sql = db();
+  const [ordem] = await sql`
+    update ordens_servico set prioridade = ${prioridade}, updated_at = now()
+    where id = ${id}
+    returning ${sql.unsafe(OS_COLUMNS)}`;
+  return ordem ?? null;
+}
+
+/** Ids of the orders currently in an inspector's active queue. */
+export async function activeQueueIds(inspectorId: string): Promise<string[]> {
+  const rows: { id: string }[] = await db()`
+    select id from ordens_servico
+    where inspetor_id = ${inspectorId} and status in ('atribuida','em_inspecao')`;
+  return rows.map((r) => r.id);
+}
+
+/**
+ * Board: stores an inspector's arranged queue in one transaction — 1..n for
+ * the given ids, and no position for the rest of that inspector's orders.
+ */
+export async function arrangeFila(inspectorId: string, ordemIds: string[]): Promise<void> {
+  await db().begin(async (tx) => {
+    await tx`update ordens_servico set fila_posicao = null where inspetor_id = ${inspectorId} and fila_posicao is not null`;
+    for (const [i, id] of ordemIds.entries()) {
+      await tx`update ordens_servico set fila_posicao = ${i + 1}, updated_at = now() where id = ${id} and inspetor_id = ${inspectorId}`;
+    }
+  });
 }

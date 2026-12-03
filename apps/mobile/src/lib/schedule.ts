@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import type { OrdemServicoSummary } from "@inspev/schema";
+import { compareFila, type OrdemServicoSummary } from "@inspev/schema";
 
 /** Urgency of a scheduled OS: neutral >1h away, soon ≤1h, urgent ≤15 min, overdue past. */
 export type ScheduleTone = "neutral" | "soon" | "urgent" | "overdue";
@@ -31,11 +31,9 @@ export function scheduleInfo(agendadaPara: Date | string | null | undefined, now
 }
 
 /** Soonest scheduled first; unscheduled after (keeping their original order). */
+/** The inspector's working order, as arranged in the office (see `compareFila`). */
 export function sortBySchedule(ordens: OrdemServicoSummary[]): OrdemServicoSummary[] {
-  return ordens
-    .map((o, i) => ({ o, i, t: o.agendadaPara ? new Date(o.agendadaPara).getTime() : Number.POSITIVE_INFINITY }))
-    .sort((a, b) => a.t - b.t || a.i - b.i)
-    .map((x) => x.o);
+  return [...ordens].sort(compareFila);
 }
 
 /** Current time that re-renders the caller every `intervalMs` (default 30 s). */

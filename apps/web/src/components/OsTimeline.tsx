@@ -5,7 +5,9 @@ import {
   FilePlus2,
   FileSignature,
   FileText,
+  Flag,
   History,
+  ListOrdered,
   Pencil,
   PlayCircle,
   ScanLine,
@@ -28,6 +30,8 @@ const ICON: Record<OsEventAction, LucideIcon> = {
   editada: Pencil,
   agendada: CalendarClock,
   reagendada: CalendarClock,
+  prioridade_alterada: Flag,
+  fila_reordenada: ListOrdered,
   atribuida: UserCheck,
   reatribuida: UserCog,
   desatribuida: UserMinus,
@@ -61,6 +65,8 @@ function describe(e: OsEvent): string | null {
     case "desatribuida":
       return d.de ? `${d.de}` : null;
     case "reatribuida":
+    case "prioridade_alterada":
+    case "fila_reordenada":
       return `${d.de ?? "—"} → ${d.para ?? "—"}`;
     case "inspecao_enviada":
       return [d.resultado ? String(d.resultado).toUpperCase() : null, d.itens ? `${d.itens} itens` : null, d.assinatura ? `assinatura: ${d.assinatura}` : null]

@@ -6,8 +6,10 @@ import type {
   NewOrdemServico,
   OrdemServico,
   OrdemServicoSummary,
+  Prioridade,
   UpdateOrdemServico,
 } from "@inspev/schema";
+import { PRIORIDADE_LABELS } from "@inspev/schema";
 import * as repo from "./ordem-servico.repo";
 import { inspectorName, recordOsEvent, type Actor } from "../../platform/audit";
 import { osLabel, pushToInspector } from "../../platform/push";
@@ -222,7 +224,7 @@ export async function deleteOrdem(id: string): Promise<void> {
 type OsSnapshot = Pick<
   OrdemServico,
   "id" | "numero" | "status" | "inspetorId" | "agendadaPara" | "veiculoPlaca" | "veiculoChassi" | "clienteNome"
->;
+> & { prioridade?: Prioridade };
 
 const fmtWhen = (d: Date | null) =>
   d ? new Date(d).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", dateStyle: "short", timeStyle: "short" }) : null;
@@ -238,6 +240,20 @@ export async function auditOsChange(before: OsSnapshot | null, after: OsSnapshot
     await recordOsEvent(after.id, "criada", actor, { status: after.status });
   } else if (opts.edited) {
     await recordOsEvent(after.id, "editada", actor);
+  }
+
+  if (before && before.prioridade && after.prioridade && before.prioridade !== after.prioridade) {
+    await recordOsEvent(after.id, "prioridade_alterada", actor, {
+      de: PRIORIDADE_LABELS[before.prioridade],
+      para: PRIORIDADE_LABELS[after.prioridade],
+    });
+    if (after.prioridade === "urgente" && after.inspetorId && (after.status === "atribuida" || after.status === "em_inspecao")) {
+      pushToInspector(after.inspetorId, {
+        title: "OS marcada como urgente",
+        body: label,
+        data: { ordemServicoId: after.id, kind: "priority" },
+      });
+    }
   }
 
   const beforeWhen = before?.agendadaPara ? new Date(before.agendadaPara).getTime() : null;
@@ -305,4 +321,43 @@ export async function rescheduleOrdem(id: string, input: RescheduleOrdem): Promi
   const updated = await repo.setSchedule(id, input.agendadaPara);
   if (!updated) throw new NotFoundError("Ordem de serviço");
   return updated;
+}
+
+/** Board: change an order's priority. */
+export async function setPrioridade(id: string, prioridade: Prioridade): Promise<OrdemServico> {
+  const updated = await repo.setPrioridade(id, prioridade);
+  if (!updated) throw new NotFoundError("Ordem de serviço");
+  return updated;
+}
+
+/**
+ * Board: store an inspector's arranged queue. Every id must be in that
+ * inspector's active queue (atribuída / em inspeção), each once. Records a
+ * timeline event on the orders whose place changed and tells the inspector.
+ */
+export async function arrangeFila(inspetorId: string, ordemIds: string[], actor: Actor): Promise<OrdemServicoSummary[]> {
+  if (new Set(ordemIds).size !== ordemIds.length) throw new ValidationError("A fila tem ordens repetidas.");
+  const active = new Set(await repo.activeQueueIds(inspetorId));
+  if (ordemIds.some((id) => !active.has(id))) {
+    throw new ConflictError("A fila deste inspetor mudou — atualize a tela.");
+  }
+  const before = new Map((await repo.listAssignedTo(inspetorId)).map((o, i) => [o.id, i + 1]));
+  await repo.arrangeFila(inspetorId, ordemIds);
+  const after = await repo.listAssignedTo(inspetorId);
+  let moved = 0;
+  for (const [i, o] of after.entries()) {
+    const was = before.get(o.id);
+    if (was !== i + 1) {
+      moved++;
+      await recordOsEvent(o.id, "fila_reordenada", actor, { de: was ? `${was}º` : "—", para: `${i + 1}º` });
+    }
+  }
+  if (moved > 0 && after[0]) {
+    pushToInspector(inspetorId, {
+      title: "Sua fila foi reorganizada",
+      body: `Próxima: ${osLabel(after[0])}`,
+      data: { ordemServicoId: after[0].id, kind: "queue" },
+    });
+  }
+  return after;
 }

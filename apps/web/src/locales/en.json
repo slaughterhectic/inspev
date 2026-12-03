@@ -741,7 +741,7 @@
   },
   "board": {
     "title": "Work order distribution",
-    "subtitle": "Drag an order from the queue into an inspector's column to assign it; between columns to reassign; back to the queue to unassign.",
+    "subtitle": "Drag an order from the queue into an inspector's column to assign it; between columns to reassign; back to the queue to unassign. Within a column, drop one order onto another to set the working order, and set each card's priority.",
     "subtitleReadOnly": "Order queue and each inspector's workload.",
     "search": "Search plate, client, order…",
     "queue": "Queue — unassigned",
@@ -778,7 +778,9 @@
       "unassignAction": "Remove and send back to queue",
       "reassignStartedTitle": "{{from}} is inspecting {{os}} right now",
       "reassignStartedBody": "The inspection of {{os}} has already started on {{from}}'s phone (it may be offline). If you transfer it to {{to}}, whatever {{from}} filled in will be rejected when it arrives and has to be discarded. Only transfer if you're sure {{from}} won't finish it."
-    }
+    },
+    "reordered": "{{name}}'s queue rearranged",
+    "position": "Order in the inspector's queue"
   },
   "solicitacoes": {
     "title": "Website requests",
@@ -900,5 +902,12 @@
     "layout": "Layout",
     "tabela": "Table",
     "quadrantes": "Quadrant circles"
+  },
+  "priority": {
+    "label": "Priority",
+    "baixa": "Low",
+    "normal": "Normal",
+    "alta": "High",
+    "urgente": "Urgent"
   }
 }

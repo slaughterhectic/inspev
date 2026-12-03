@@ -7,6 +7,8 @@ import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { useLiveUpdates } from "@/lib/live";
 import { ScheduleBadge } from "@/components/ScheduleBadge";
+import { PriorityBadge } from "@/components/Priority";
+import { compareFila } from "@inspev/schema";
 
 export function InspectorQueuePage() {
   const { t } = useTranslation();
@@ -46,8 +48,8 @@ export function InspectorQueuePage() {
 
       <div className="space-y-4">
         {[...(data ?? [])]
-          .sort((a, b) => (a.agendadaPara ? new Date(a.agendadaPara).getTime() : Infinity) - (b.agendadaPara ? new Date(b.agendadaPara).getTime() : Infinity))
-          .map((os) => (
+          .sort(compareFila)
+          .map((os, i) => (
           <button
             key={os.id}
             type="button"
@@ -56,7 +58,12 @@ export function InspectorQueuePage() {
           >
             <Card className="space-y-2 p-5 transition-all hover:-translate-y-0.5 hover:shadow-lift active:scale-[0.99]">
               <div className="flex items-center justify-between">
-                <span className="font-mono text-2xl font-bold tracking-wide">{os.veiculoPlaca ?? os.veiculoChassi ?? "—"}</span>
+                <span className="flex items-center gap-3">
+                  <span className="inline-flex size-7 items-center justify-center rounded-full bg-primary text-sm font-bold text-primary-foreground tabular-nums" title={t("board.position")}>
+                    {i + 1}
+                  </span>
+                  <span className="font-mono text-2xl font-bold tracking-wide">{os.veiculoPlaca ?? os.veiculoChassi ?? "—"}</span>
+                </span>
                 <span className="rounded-full bg-primary/12 px-3 py-1 text-xs font-semibold text-primary">
                   {t(`serviceType.${os.tipoServico}`)}
                 </span>
@@ -65,6 +72,7 @@ export function InspectorQueuePage() {
               <div className="flex flex-wrap items-center gap-2">
                 <p className="text-xs text-muted-foreground">{t(`status.${os.status}`)}</p>
                 <ScheduleBadge when={os.agendadaPara} status={os.status} />
+                <PriorityBadge value={os.prioridade} />
               </div>
             </Card>
           </button>

@@ -8,6 +8,8 @@ import * as Collapsible from "@radix-ui/react-collapsible";
 import { QRCodeSVG } from "qrcode.react";
 import {
   InspectionKind,
+  PRIORIDADES,
+  type Prioridade,
   isValidPlate,
   NewOrdemServico,
   ServiceType,
@@ -79,6 +81,7 @@ export function OrdemServicoEditorPage({ mode }: { mode: "create" | "edit" }) {
 
   const [tipoServico, setTipoServico] = useState("csv");
   const [modalidade, setModalidade] = useState("");
+  const [prioridade, setPrioridade] = useState<Prioridade>("normal");
   const [clienteNome, setClienteNome] = useState("");
   const [clienteDocumento, setClienteDocumento] = useState("");
   const [clienteContato, setClienteContato] = useState("");
@@ -124,6 +127,7 @@ export function OrdemServicoEditorPage({ mode }: { mode: "create" | "edit" }) {
     setTipoServico(os.tipoServico);
     // A follow-up to a failed inspection is a "retorno"; otherwise keep the source modality.
     setModalidade(fromId && os.status === "reprovada" ? "retorno" : (os.modalidade ?? ""));
+    setPrioridade(os.prioridade ?? "normal");
     setClienteNome(os.clienteNome);
     setClienteDocumento(formatCpfCnpj(os.clienteDocumento ?? ""));
     setClienteContato(os.clienteContato ?? "");
@@ -144,6 +148,7 @@ export function OrdemServicoEditorPage({ mode }: { mode: "create" | "edit" }) {
     const payload = {
       tipoServico,
       modalidade: modalidade || null,
+      prioridade,
       clienteNome: clienteNome.trim(),
       clienteDocumento: clienteDocumento.trim() || null,
       clienteContato: clienteContato.trim() || null,
@@ -334,13 +339,21 @@ export function OrdemServicoEditorPage({ mode }: { mode: "create" | "edit" }) {
         </div>
         <FieldError>{errors.tipoServico}</FieldError>
 
-        <div className="border-t border-border/60 pt-5">
+        <div className="grid gap-4 border-t border-border/60 pt-5 sm:grid-cols-2">
           <div className="space-y-2 sm:max-w-xs">
             <Label htmlFor="modalidade">{t("workOrders.modality")}</Label>
             <Select id="modalidade" value={modalidade} onChange={(e) => setModalidade(e.target.value)}>
               <option value="">{t("workOrders.modalityNone")}</option>
               {InspectionKind.options.map((value) => (
                 <option key={value} value={value}>{t(`inspectionKind.${value}`)}</option>
+              ))}
+            </Select>
+          </div>
+          <div className="space-y-2 sm:max-w-xs">
+            <Label htmlFor="prioridade">{t("priority.label")}</Label>
+            <Select id="prioridade" value={prioridade} onChange={(e) => setPrioridade(e.target.value as Prioridade)}>
+              {PRIORIDADES.map((value) => (
+                <option key={value} value={value}>{t(`priority.${value}`)}</option>
               ))}
             </Select>
           </div>

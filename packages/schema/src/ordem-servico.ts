@@ -64,6 +64,21 @@ export const OS_INSPECTOR_STATUSES = ["atribuida", "em_inspecao"] as const;
  * checklist) is a separate response; `checklistTemplateId` records which
  * checklist the inspector should fill.
  */
+/**
+ * How urgent an order is. The back office sets it; the inspector's queue puts
+ * higher priorities first among the orders not explicitly arranged.
+ */
+export const Prioridade = z.enum(["baixa", "normal", "alta", "urgente"]);
+export type Prioridade = z.infer<typeof Prioridade>;
+export const PRIORIDADES = Prioridade.options;
+export const PRIORIDADE_LABELS: Record<Prioridade, string> = {
+  baixa: "Baixa",
+  normal: "Normal",
+  alta: "Alta",
+  urgente: "Urgente",
+};
+const PRIORIDADE_RANK: Record<Prioridade, number> = { urgente: 0, alta: 1, normal: 2, baixa: 3 };
+
 export const OrdemServico = z.object({
   id: Id,
   /**
@@ -87,10 +102,41 @@ export const OrdemServico = z.object({
   checklistTemplateId: Id.nullable(),
   agendadaPara: Timestamp.nullable(),
   observacoes: z.string().max(2000).nullable(),
+  /** Optional on read so pre-1.8 cached orders parse. */
+  prioridade: Prioridade.optional().default("normal"),
+  /**
+   * Place in the assigned inspector's queue, as arranged on the board (1 = do
+   * first). Null = not arranged: sorted after the arranged ones by priority
+   * and time. Cleared when the order moves to another inspector.
+   */
+  filaPosicao: z.number().int().positive().nullable().optional().default(null),
   createdAt: Timestamp,
   updatedAt: Timestamp,
 });
 export type OrdemServico = z.infer<typeof OrdemServico>;
+
+type QueueSortable = {
+  filaPosicao?: number | null;
+  prioridade?: Prioridade;
+  agendadaPara: Date | string | null;
+  numero: number;
+};
+const whenMs = (d: Date | string | null) => (d ? new Date(d).getTime() : Number.POSITIVE_INFINITY);
+
+/**
+ * The inspector's working order — one rule for server, web and phone: the
+ * arranged position first; then, for unarranged orders, priority (urgente
+ * first), scheduled time, and OS number.
+ */
+export function compareFila(a: QueueSortable, b: QueueSortable): number {
+  const pa = a.filaPosicao ?? Number.POSITIVE_INFINITY;
+  const pb = b.filaPosicao ?? Number.POSITIVE_INFINITY;
+  if (pa !== pb) return pa - pb;
+  const ra = PRIORIDADE_RANK[a.prioridade ?? "normal"];
+  const rb = PRIORIDADE_RANK[b.prioridade ?? "normal"];
+  if (ra !== rb) return ra - rb;
+  return whenMs(a.agendadaPara) - whenMs(b.agendadaPara) || a.numero - b.numero;
+}
 
 /** List-row shape: denormalizes the assigned inspector and checklist names. */
 export const OrdemServicoSummary = OrdemServico.extend({
@@ -134,6 +180,7 @@ const OrdemServicoInputBase = z.object({
   checklistTemplateId: Id.nullable().optional(),
   agendadaPara: Timestamp.nullable().optional(),
   observacoes: optionalText(2000),
+  prioridade: Prioridade.optional(),
   /** CRLV data typed by reception; stored on the OS's laudo, not the OS row. */
   veiculoRegistro: VehicleRegistration.optional(),
 });
@@ -186,6 +233,21 @@ export type UpdateOrdemServico = z.infer<typeof UpdateOrdemServico>;
  * flips the OS to `atribuida`, which is what surfaces it on the inspector's
  * queue (mobile sync or web inspector-mode poll).
  */
+/** Board: set an order's priority. */
+export const SetPrioridade = z.object({ prioridade: Prioridade });
+export type SetPrioridade = z.infer<typeof SetPrioridade>;
+
+/**
+ * Board: the full arranged order of one inspector's queue, first to last. Ids
+ * not in that inspector's active queue are rejected; active ones left out
+ * keep no position (they follow, by priority).
+ */
+export const ArrangeFila = z.object({
+  inspetorId: Id,
+  ordemIds: z.array(Id).min(1).max(200),
+});
+export type ArrangeFila = z.infer<typeof ArrangeFila>;
+
 export const AssignOrdemServico = z.object({
   inspetorId: Id,
   checklistTemplateId: Id,

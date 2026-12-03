@@ -14,8 +14,9 @@ import {
   type DragStartEvent,
 } from "@dnd-kit/core";
 import { ClipboardList, GripVertical, Inbox, Lock, Search, Smartphone, TriangleAlert } from "lucide-react";
-import type { ChecklistTemplateSummary, InspectorWithAccess, OrdemServicoSummary } from "@inspev/schema";
-import { atribuirOrdem, listChecklists, listInspectors, listOrdens, unassignOrdem } from "@/lib/api";
+import { compareFila, type ChecklistTemplateSummary, type InspectorWithAccess, type OrdemServicoSummary, type Prioridade } from "@inspev/schema";
+import { arrangeFila, atribuirOrdem, listChecklists, listInspectors, listOrdens, setPrioridadeOrdem, unassignOrdem } from "@/lib/api";
+import { PriorityBadge, PrioritySelect } from "@/components/Priority";
 import { useAsync } from "@/hooks/useAsync";
 import { useLiveUpdates } from "@/lib/live";
 import { useSession } from "@/lib/session";
@@ -26,21 +27,21 @@ import { ConfirmModal } from "@/components/ui/modal";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
-import { QUEUE, planAssign } from "@/lib/board";
+import { QUEUE, planAssign, planReorder } from "@/lib/board";
 import { cn, fmtOsNumero } from "@/lib/utils";
 
 /**
  * Distribution board: the unassigned queue on the left and one long lane per
  * inspector. Drag an order into an inspector's lane to assign it, between
  * lanes to reassign, back to the queue to unassign. Orders already being
- * inspected or finished stay put. Built on the open-source @dnd-kit.
+ * inspected or finished stay put. Within a lane, dropping a card onto another
+ * arranges the inspector's working order (what their phone shows first), and
+ * each card carries its priority. Built on the open-source @dnd-kit.
  */
 
 const ACTIVE = new Set(["rascunho", "aberta", "atribuida", "em_inspecao"]);
 
-const byWhen = (a: OrdemServicoSummary, b: OrdemServicoSummary) =>
-  (a.agendadaPara ? new Date(a.agendadaPara).getTime() : Infinity) -
-    (b.agendadaPara ? new Date(b.agendadaPara).getTime() : Infinity) || a.numero - b.numero;
+const CARD = "card:";
 
 export function DistributionPage({ embedded = false }: { embedded?: boolean } = {}) {
   const { t } = useTranslation();
@@ -55,6 +56,9 @@ export function DistributionPage({ embedded = false }: { embedded?: boolean } = 
 
   const [query, setQuery] = useState("");
   const [pending, setPending] = useState<Record<string, string | null>>({}); // os id → inspector id (null = queue)
+  // Optimistic lane order / priority while the save is in flight.
+  const [arranged, setArranged] = useState<Record<string, string[]>>({});
+  const [prio, setPrio] = useState<Record<string, Prioridade>>({});
   const [dragging, setDragging] = useState<OrdemServicoSummary | null>(null);
   const [pickFor, setPickFor] = useState<{ os: OrdemServicoSummary; inspetorId: string } | null>(null);
   // Every assignment change is confirmed first, spelling out who gains/loses the order.
@@ -71,6 +75,7 @@ export function DistributionPage({ embedded = false }: { embedded?: boolean } = 
     return (ordensQ.data ?? [])
       .filter((o) => ACTIVE.has(o.status))
       .map((o) => (o.id in pending ? { ...o, inspetorId: pending[o.id] ?? null } : o))
+      .map((o) => ({ ...o, prioridade: prio[o.id] ?? o.prioridade }))
       .filter(
         (o) =>
           !q ||
@@ -78,10 +83,42 @@ export function DistributionPage({ embedded = false }: { embedded?: boolean } = 
             .filter(Boolean)
             .some((v) => String(v).toLowerCase().includes(q)),
       );
-  }, [ordensQ.data, pending, query]);
+  }, [ordensQ.data, pending, prio, query]);
 
   const inspectors = inspectorsQ.data ?? [];
-  const lane = (id: string) => ordens.filter((o) => (o.inspetorId ?? QUEUE) === id).sort(byWhen);
+  const lane = (id: string) => {
+    const items = ordens.filter((o) => (o.inspetorId ?? QUEUE) === id).sort(compareFila);
+    const order = arranged[id];
+    if (!order) return items;
+    const at = (o: OrdemServicoSummary) => (order.includes(o.id) ? order.indexOf(o.id) : Number.MAX_SAFE_INTEGER);
+    return [...items].sort((a, b) => at(a) - at(b) || compareFila(a, b));
+  };
+
+  async function reorder(inspetorId: string, ids: string[]) {
+    setArranged((a) => ({ ...a, [inspetorId]: ids }));
+    try {
+      await arrangeFila(inspetorId, ids);
+      const name = inspectors.find((i) => i.id === inspetorId)?.name ?? "";
+      toast(t("board.reordered", { name }), "success");
+      await ordensQ.reload();
+    } catch (e) {
+      toast(e instanceof Error ? e.message : String(e), "error");
+    } finally {
+      setArranged(({ [inspetorId]: _drop, ...rest }) => rest);
+    }
+  }
+
+  async function changePriority(os: OrdemServicoSummary, p: Prioridade) {
+    setPrio((x) => ({ ...x, [os.id]: p }));
+    try {
+      await setPrioridadeOrdem(os.id, p);
+      await ordensQ.reload();
+    } catch (e) {
+      toast(e instanceof Error ? e.message : String(e), "error");
+    } finally {
+      setPrio(({ [os.id]: _drop, ...rest }) => rest);
+    }
+  }
 
   async function assign(os: OrdemServicoSummary, inspetorId: string, checklistTemplateId: string) {
     const name = inspectors.find((i) => i.id === inspetorId)?.name ?? "";
@@ -102,7 +139,20 @@ export function DistributionPage({ embedded = false }: { embedded?: boolean } = 
     setDragging(null);
     const os = ordens.find((o) => o.id === e.active.id);
     if (!os || !e.over) return;
-    const plan = planAssign(os, String(e.over.id));
+    let overLane = String(e.over.id);
+    if (overLane.startsWith(CARD)) {
+      // Dropped onto a card: same lane = arrange the order; another lane = assign there.
+      const target = ordens.find((o) => o.id === overLane.slice(CARD.length));
+      if (!target) return;
+      overLane = target.inspetorId ?? QUEUE;
+      if (overLane === (os.inspetorId ?? QUEUE)) {
+        if (overLane === QUEUE) return;
+        const next = planReorder(lane(overLane).map((o) => o.id), os.id, target.id);
+        if (next) await reorder(overLane, next);
+        return;
+      }
+    }
+    const plan = planAssign(os, overLane);
     if (plan.kind === "noop") return;
     if (plan.kind === "error") {
       toast(t(`board.err.${plan.reason}`), "error");
@@ -196,7 +246,7 @@ export function DistributionPage({ embedded = false }: { embedded?: boolean } = 
                 count={queue.length}
               />
               {queue.map((o) => (
-                <BoardCard key={o.id} os={o} movable={canMove} onOpen={() => open(o.id)} />
+                <BoardCard key={o.id} os={o} movable={canMove} onOpen={() => open(o.id)} onPriority={canMove ? (p) => changePriority(o, p) : undefined} />
               ))}
               {queue.length === 0 && <EmptyLane text={t("board.queueEmpty")} />}
             </Lane>
@@ -206,8 +256,15 @@ export function DistributionPage({ embedded = false }: { embedded?: boolean } = 
               return (
                 <Lane key={ins.id} id={ins.id} enabled={canMove}>
                   <InspectorHeader inspector={ins} items={items} />
-                  {items.map((o) => (
-                    <BoardCard key={o.id} os={o} movable={canMove} onOpen={() => open(o.id)} />
+                  {items.map((o, i) => (
+                    <BoardCard
+                      key={o.id}
+                      os={o}
+                      position={i + 1}
+                      movable={canMove}
+                      onOpen={() => open(o.id)}
+                      onPriority={canMove ? (p) => changePriority(o, p) : undefined}
+                    />
                   ))}
                   {items.length === 0 && <EmptyLane text={t("board.laneEmpty")} />}
                 </Lane>
@@ -328,23 +385,53 @@ function EmptyLane({ text }: { text: string }) {
   );
 }
 
-function BoardCard({ os, movable, onOpen }: { os: OrdemServicoSummary; movable: boolean; onOpen: () => void }) {
+function BoardCard({
+  os,
+  movable,
+  onOpen,
+  position,
+  onPriority,
+}: {
+  os: OrdemServicoSummary;
+  movable: boolean;
+  onOpen: () => void;
+  position?: number;
+  onPriority?: (p: Prioridade) => void;
+}) {
   const draggable = movable && (os.status === "aberta" || os.status === "atribuida");
   const { attributes, listeners, setNodeRef, isDragging } = useDraggable({ id: os.id, disabled: !draggable });
+  // Every card is also a drop target, so a card dropped on it can take its place.
+  const drop = useDroppable({ id: `${CARD}${os.id}`, disabled: !movable });
+  const ref = (el: HTMLDivElement | null) => {
+    setNodeRef(el);
+    drop.setNodeRef(el);
+  };
   return (
     <div
-      ref={setNodeRef}
+      ref={ref}
       {...(draggable ? attributes : {})}
       {...(draggable ? listeners : {})}
       onClick={onOpen}
-      className={cn("touch-none", isDragging && "opacity-30")}
+      className={cn("touch-none rounded-lg", isDragging && "opacity-30", drop.isOver && !isDragging && "ring-2 ring-primary ring-offset-2 ring-offset-background")}
     >
-      <CardBody os={os} movable={draggable} />
+      <CardBody os={os} movable={draggable} position={position} onPriority={onPriority} />
     </div>
   );
 }
 
-function CardBody({ os, movable, overlay = false }: { os: OrdemServicoSummary; movable: boolean; overlay?: boolean }) {
+function CardBody({
+  os,
+  movable,
+  overlay = false,
+  position,
+  onPriority,
+}: {
+  os: OrdemServicoSummary;
+  movable: boolean;
+  overlay?: boolean;
+  position?: number;
+  onPriority?: (p: Prioridade) => void;
+}) {
   const { t } = useTranslation();
   return (
     <div
@@ -356,8 +443,24 @@ function CardBody({ os, movable, overlay = false }: { os: OrdemServicoSummary; m
       )}
     >
       <div className="flex items-center gap-2">
+        {position != null && (
+          <span
+            title={t("board.position")}
+            className={cn(
+              "inline-flex size-5 items-center justify-center rounded-full text-[10px] font-bold tabular-nums",
+              os.filaPosicao != null ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground",
+            )}
+          >
+            {position}
+          </span>
+        )}
         <span className="font-mono text-[11px] font-bold text-muted-foreground">{fmtOsNumero(os.numero)}</span>
-        <span className="ml-auto">
+        {onPriority ? (
+          <PrioritySelect value={os.prioridade} onChange={onPriority} className="ml-auto" />
+        ) : (
+          <PriorityBadge value={os.prioridade} className="ml-auto" />
+        )}
+        <span className={onPriority || (os.prioridade && os.prioridade !== "normal") ? "" : "ml-auto"}>
           {movable ? (
             <GripVertical className="size-3.5 text-muted-foreground opacity-40 group-hover:opacity-100" />
           ) : (

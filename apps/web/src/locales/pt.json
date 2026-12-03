@@ -741,7 +741,7 @@
   },
   "board": {
     "title": "Distribuição de ordens",
-    "subtitle": "Arraste uma OS da fila para a coluna de um inspetor para atribuir; entre colunas para reatribuir; de volta à fila para retirar.",
+    "subtitle": "Arraste uma OS da fila para a coluna de um inspetor para atribuir; entre colunas para reatribuir; de volta à fila para retirar. Dentro da coluna, solte uma OS sobre outra para definir a ordem de execução, e ajuste a prioridade em cada cartão.",
     "subtitleReadOnly": "Fila de OS e carga de cada inspetor.",
     "search": "Buscar placa, cliente, OS…",
     "queue": "Fila — não atribuídas",
@@ -778,7 +778,9 @@
       "unassignAction": "Retirar e voltar para a fila",
       "reassignStartedTitle": "{{from}} está inspecionando {{os}} agora",
       "reassignStartedBody": "A inspeção de {{os}} já foi iniciada no celular de {{from}} (pode estar sem internet). Se transferir para {{to}}, o que {{from}} preencheu será recusado quando chegar e precisará ser descartado. Só transfira se tiver certeza de que {{from}} não vai concluir."
-    }
+    },
+    "reordered": "Fila de {{name}} reorganizada",
+    "position": "Ordem na fila do inspetor"
   },
   "solicitacoes": {
     "title": "Pedidos do site",
@@ -900,5 +902,12 @@
     "layout": "Desenho",
     "tabela": "Tabela",
     "quadrantes": "Círculos com quadrantes"
+  },
+  "priority": {
+    "label": "Prioridade",
+    "baixa": "Baixa",
+    "normal": "Normal",
+    "alta": "Alta",
+    "urgente": "Urgente"
   }
 }
