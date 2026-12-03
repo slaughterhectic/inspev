@@ -1,5 +1,5 @@
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
-import type { AnswerValue, NumericQuestion, Question } from "@inspev/schema";
+import { minReading, type AnswerValue, type NumericQuestion, type Question } from "@inspev/schema";
 import { answerColor, answerTint, colors, fonts } from "../../theme";
 import { SHORT_LABEL, type AnswerDraft, type QuestionTable } from "./model";
 
@@ -30,6 +30,7 @@ export function TableCard({
   onNumber: (q: NumericQuestion, text: string) => void;
 }) {
   const unit = [...table.cells.values()].find((q): q is NumericQuestion => q.kind === "numerico")?.unit;
+  if (table.layout === "quadrantes") return <QuadrantCard table={table} unit={unit} draft={draft} onNumber={onNumber} />;
   const grid = (
     <View style={styles.table}>
       <View style={[styles.tr, styles.head]}>
@@ -103,7 +104,92 @@ export function TableCard({
   );
 }
 
+/**
+ * `quadrantes` group: one circle per row (tank head, cover…) split into four
+ * quadrants, each taking its reading in place — the paper "Grade de inspeção".
+ */
+const D = 220;
+// centre of each quadrant: top-left, top-right, bottom-left, bottom-right
+const QW = 64;
+const SLOT: Record<number, object> = {
+  0: { top: D * 0.3 - 21, left: D * 0.3 - QW / 2 },
+  1: { top: D * 0.3 - 21, left: D * 0.7 - QW / 2 },
+  2: { top: D * 0.7 - 21, left: D * 0.3 - QW / 2 },
+  3: { top: D * 0.7 - 21, left: D * 0.7 - QW / 2 },
+};
+
+function QuadrantCard({
+  table,
+  unit,
+  draft,
+  onNumber,
+}: {
+  table: QuestionTable;
+  unit: string | undefined;
+  draft: (qid: string) => AnswerDraft;
+  onNumber: (q: NumericQuestion, text: string) => void;
+}) {
+  const read = (q: Question | undefined) => {
+    if (!q) return null;
+    const n = Number((draft(q.id).numberText ?? "").replace(",", "."));
+    return draft(q.id).numberText ? n : null;
+  };
+  const min = minReading([...table.cells.values()].map(read));
+  return (
+    <View style={styles.card}>
+      <View style={styles.titleRow}>
+        <Text style={styles.title}>{table.key}</Text>
+        {unit && <Text style={styles.unit}>{unit}</Text>}
+      </View>
+      <View style={styles.circles}>
+        {table.rows.map((row) => (
+          <View key={row} style={styles.circleBlock}>
+            <Text style={styles.circleLabel}>{row}</Text>
+            <View style={styles.circle}>
+              <View style={styles.hLine} />
+              <View style={styles.vLine} />
+              {table.cols.slice(0, 4).map((col, i) => {
+                const q = table.cells.get(`${row}|${col}`);
+                if (!q || q.kind !== "numerico") return null;
+                const a = draft(q.id);
+                return (
+                  <TextInput
+                    key={col}
+                    accessibilityLabel={`${row} ${col}`}
+                    value={a.numberText ?? ""}
+                    onChangeText={(text) => onNumber(q, text)}
+                    placeholder="—"
+                    keyboardType="decimal-pad"
+                    placeholderTextColor={colors.textFaint}
+                    style={[
+                      styles.input,
+                      styles.quadInput,
+                      SLOT[i],
+                      a.value && { borderColor: answerColor[a.value], color: answerColor[a.value], backgroundColor: answerTint[a.value] },
+                    ]}
+                  />
+                );
+              })}
+            </View>
+          </View>
+        ))}
+      </View>
+      <Text style={styles.minText}>
+        Espessura mínima encontrada: {min == null ? "—" : `${min.toLocaleString("pt-BR")} ${unit ?? ""}`}
+      </Text>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
+  circles: { flexDirection: "row", flexWrap: "wrap", justifyContent: "center", gap: 16 },
+  circleBlock: { alignItems: "center", gap: 6 },
+  circleLabel: { fontSize: 12, fontFamily: fonts.bold, color: colors.textMuted, textTransform: "uppercase" },
+  circle: { width: D, height: D, borderRadius: D / 2, borderWidth: 2, borderColor: colors.borderStrong, backgroundColor: colors.bg },
+  hLine: { position: "absolute", left: 0, right: 0, top: D / 2 - 1, height: 1, backgroundColor: colors.border },
+  vLine: { position: "absolute", top: 0, bottom: 0, left: D / 2 - 1, width: 1, backgroundColor: colors.border },
+  quadInput: { position: "absolute", width: QW, height: 42 },
+  minText: { fontSize: 13, fontFamily: fonts.semibold, color: colors.text, textAlign: "center" },
   card: { backgroundColor: colors.surface, borderRadius: 12, borderWidth: 1, borderColor: colors.border, padding: 12, gap: 10 },
   titleRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   title: { fontSize: 15, fontFamily: fonts.semibold, color: colors.text, flex: 1 },

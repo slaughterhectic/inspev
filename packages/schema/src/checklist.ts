@@ -35,6 +35,33 @@ export const ANSWER_LABELS: Record<AnswerValue, string> = {
 export const QuestionKind = z.enum(["conformidade", "numerico", "texto_livre"]);
 export type QuestionKind = z.infer<typeof QuestionKind>;
 
+/**
+ * How a `groupKey` group is drawn.
+ *   tabela     — rows × columns grid (tyres per axle, compartments, …).
+ *   quadrantes — one circle per row, split into four quadrants (the columns),
+ *                like the tank-head thickness diagrams of RTQ 6i / CIPP
+ *                reports ("Grade de inspeção"): each quadrant takes a reading.
+ * Every cell of a group carries the same layout; null = `tabela`.
+ */
+export const GroupLayout = z.enum(["tabela", "quadrantes"]);
+export type GroupLayout = z.infer<typeof GroupLayout>;
+
+/** The four quadrants of a `quadrantes` circle, in reading order (as on the paper sketch). */
+export const QUADRANTES = ["Superior esquerdo", "Superior direito", "Inferior esquerdo", "Inferior direito"] as const;
+
+/** The layout a group's cells declare (first one set wins; default tabela). */
+export function groupLayoutOf(cells: Iterable<{ groupLayout?: GroupLayout | null }>): GroupLayout {
+  for (const c of cells) if (c.groupLayout) return c.groupLayout;
+  return "tabela";
+}
+
+/** Smallest reading among filled cells, e.g. "Espessura mínima encontrada". */
+export function minReading(values: Iterable<number | null | undefined>): number | null {
+  let min: number | null = null;
+  for (const v of values) if (v != null && Number.isFinite(v) && (min == null || v < min)) min = v;
+  return min;
+}
+
 // Min/max limits and the measured value are read back from Bun.SQL; a
 // `double precision` column returns a JS number, but coerce defensively so the
 // schema also accepts a stringified numeric.
@@ -75,6 +102,8 @@ const QuestionBase = z.object({
    * number by position. Optional on read so pre-1.1 cached templates parse.
    */
   itemCode: z.string().max(20).nullable().optional().default(null),
+  /** How this cell's group is drawn; see `GroupLayout`. Optional so pre-1.7 caches parse. */
+  groupLayout: GroupLayout.nullable().optional().default(null),
 });
 
 /** A classic Aprovado/Reprovado/Não se aplica question. */
@@ -243,6 +272,7 @@ const NewQuestionBase = z.object({
     .nullable()
     .optional()
     .default(null),
+  groupLayout: GroupLayout.nullable().optional().default(null),
 });
 
 export const NewConformidadeQuestion = NewQuestionBase.extend({
@@ -346,6 +376,7 @@ export const GroupGeneratorInput = z.object({
   min: z.number().nullable().optional(),
   max: z.number().nullable().optional(),
   codeTemplate: z.string().max(100).optional(),
+  layout: GroupLayout.optional(),
 });
 export type GroupGeneratorInput = z.infer<typeof GroupGeneratorInput>;
 
@@ -370,6 +401,7 @@ export function expandGroupGenerator(input: GroupGeneratorInput): NewQuestion[] 
         rowLabel: row,
         columnLabel: col,
         itemCode: null,
+        groupLayout: input.layout && input.layout !== "tabela" ? input.layout : null,
       };
       if (input.kind === "numerico") {
         out.push({

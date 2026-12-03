@@ -1,12 +1,13 @@
 import { Link, useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { formatLimitRange, vehicleLabel, type AnswerValue, type Question } from "@inspev/schema";
+import { formatLimitRange, groupLayoutOf, minReading, vehicleLabel, type AnswerValue, type Question } from "@inspev/schema";
 import { useAsync } from "@/hooks/useAsync";
 import { getChecklist, getResponse } from "@/lib/api";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { AuthedPhoto } from "@/components/AuthedPhoto";
 import { ExperimentalBadge } from "@/components/ExperimentalBadge";
+import { QuadrantDiagram } from "@/components/QuadrantDiagram";
 
 const fmtDateTime = (d: Date) =>
   d.toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
@@ -39,6 +40,8 @@ function groupByKey(questions: Question[]) {
     rows: [...new Set(qs.map((q) => q.rowLabel ?? ""))],
     cols: [...new Set(qs.map((q) => q.columnLabel ?? ""))],
     cellFor: (row: string, col: string) => qs.find((q) => (q.rowLabel ?? "") === row && (q.columnLabel ?? "") === col),
+    layout: groupLayoutOf(qs),
+    cells: qs,
   }));
 }
 
@@ -151,6 +154,25 @@ export function ResponseDetailPage() {
           {groups.map((g) => (
             <div key={g.key} className="border-t border-border/60 pt-4">
               <p className="mb-2 text-sm font-medium">{g.key}</p>
+              {g.layout === "quadrantes" ? (
+                <QuadrantDiagram
+                  rows={g.rows}
+                  cols={g.cols}
+                  size={180}
+                  unit={g.cells.find((q) => q.kind === "numerico")?.unit}
+                  minLabel={t("quadrants.min")}
+                  min={minReading(g.cells.map((q) => answerByQuestion.get(q.id)?.numberValue))}
+                  cell={(row, col) => {
+                    const q = g.cellFor(row, col);
+                    const a = q ? answerByQuestion.get(q.id) : undefined;
+                    return (
+                      <span className="rounded bg-background/90 px-1 text-sm font-semibold tabular-nums">
+                        {a?.numberValue != null ? a.numberValue.toLocaleString("pt-BR") : "—"}
+                      </span>
+                    );
+                  }}
+                />
+              ) : (
               <div className="overflow-x-auto">
                 <table className="w-full border-collapse text-sm">
                   <thead>
@@ -185,6 +207,7 @@ export function ResponseDetailPage() {
                   </tbody>
                 </table>
               </div>
+              )}
             </div>
           ))}
         </CardContent>

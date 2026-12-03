@@ -8,6 +8,7 @@
  */
 import {
   expandGroupGenerator,
+  type GroupLayout,
   type NewChecklistTemplate,
   type NewQuestion,
   type NewStage,
@@ -42,6 +43,7 @@ export const conf = (label: string, opts: Opts = {}): NewQuestion => ({
   groupKey: null,
   rowLabel: null,
   columnLabel: null,
+  groupLayout: null,
 });
 
 type NumOpts = Opts & {
@@ -63,6 +65,7 @@ export const num = (label: string, o: NumOpts): NewQuestion => ({
   groupKey: null,
   rowLabel: null,
   columnLabel: null,
+  groupLayout: null,
   unit: o.unit,
   decimals: o.decimals ?? 1,
   min: o.min ?? null,
@@ -79,6 +82,7 @@ export const text = (label: string, opts: Opts = {}): NewQuestion => ({
   groupKey: null,
   rowLabel: null,
   columnLabel: null,
+  groupLayout: null,
 });
 
 type TableOpts = {
@@ -88,6 +92,8 @@ type TableOpts = {
   cols: string[];
   /** Per-cell label; `{row}` and `{col}` are substituted. */
   cell?: string;
+  /** Drawn as a grid (default) or as quadrant circles, one per row. */
+  layout?: GroupLayout;
 } & (
   | { kind: "conformidade" }
   | { kind: "numerico"; unit: string; decimals?: number; min?: number | null; max?: number | null; code?: string }
@@ -101,6 +107,7 @@ export const table = (o: TableOpts): NewQuestion[] =>
     columnLabels: o.cols,
     textTemplate: o.cell ?? `${o.title} — {row} {col}`,
     kind: o.kind,
+    layout: o.layout,
     ...(o.kind === "numerico"
       ? { unit: o.unit, decimals: o.decimals ?? 1, min: o.min ?? null, max: o.max ?? null, codeTemplate: o.code }
       : {}),

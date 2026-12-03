@@ -1,11 +1,14 @@
 import React from "react";
 import path from "node:path";
-import { Document, Page, Text, View, StyleSheet, Image, Svg, Path, renderToBuffer } from "@react-pdf/renderer";
+import { Document, Page, Text, View, StyleSheet, Image, Svg, Path, Circle, Line, renderToBuffer } from "@react-pdf/renderer";
 import {
   INSPECTION_KIND_LABELS,
   SERVICE_TYPE_LABELS,
   formatLimitRange,
+  groupLayoutOf,
+  minReading,
   type Answer,
+  type GroupLayout,
   type AnswerValue,
   type ChecklistTemplate,
   type LaudoView,
@@ -143,7 +146,7 @@ function markFor(value: AnswerValue | null | undefined): Mark {
 }
 
 type PrintedItem = { code: string; question: Question; answer: Answer | undefined };
-type PrintedTable = { title: string; rows: string[]; cols: string[]; cells: Map<string, Question[]> };
+type PrintedTable = { title: string; rows: string[]; cols: string[]; cells: Map<string, Question[]>; layout: GroupLayout };
 type PrintedSection = { num: string; title: string; items: PrintedItem[]; tables: PrintedTable[] };
 
 /**
@@ -193,6 +196,7 @@ function buildSections(template: ChecklistTemplate, answers: Map<string, Answer>
           rows: [...new Set(qs.map((q) => q.rowLabel ?? ""))],
           cols: [...new Set(qs.map((q) => q.columnLabel ?? ""))],
           cells,
+          layout: groupLayoutOf(qs),
         };
       });
       return { num, title, items, tables };
@@ -282,7 +286,68 @@ function SectionHeader({ num, title }: { num: string; title: string }) {
   );
 }
 
+/**
+ * A `quadrantes` group as on the paper "Grade de inspeção": one circle per row
+ * (tank head, cover…) with each quadrant's reading in place, and the minimum
+ * found underneath.
+ */
+function QuadrantTable({ table, answers }: { table: PrintedTable; answers: Map<string, Answer> }) {
+  const D = 118;
+  // centre of each quadrant: top-left, top-right, bottom-left, bottom-right
+  const at = [
+    { top: D * 0.3 - 5, left: D * 0.05, width: D * 0.5 },
+    { top: D * 0.3 - 5, left: D * 0.45, width: D * 0.5 },
+    { top: D * 0.7 - 5, left: D * 0.05, width: D * 0.5 },
+    { top: D * 0.7 - 5, left: D * 0.45, width: D * 0.5 },
+  ];
+  const cell = (row: string, col: string) => {
+    const q = resolveCell(table.cells.get(`${row}|${col}`), answers);
+    return q ? { q, a: answers.get(q.id) } : null;
+  };
+  const all = table.rows.flatMap((row) => table.cols.map((col) => cell(row, col)));
+  const unit = all.find((c) => c?.q.kind === "numerico")?.q;
+  const min = minReading(all.map((c) => c?.a?.numberValue));
+  return (
+    <View wrap={false} style={{ borderBottomWidth: 0.5, borderColor: GRID, paddingVertical: 6 }}>
+      <Text style={[s.bold, { textAlign: "center", marginBottom: 4 }]}>
+        {t(`${table.title.toUpperCase()}${unit?.kind === "numerico" ? ` (${unit.unit})` : ""}`)}
+      </Text>
+      <View style={{ flexDirection: "row", justifyContent: "center", flexWrap: "wrap" }}>
+        {table.rows.map((row) => (
+          <View key={row} style={{ alignItems: "center", marginHorizontal: 14 }}>
+            <Text style={[s.bold, { marginBottom: 2 }]}>{t(row.toUpperCase())}</Text>
+            <View style={{ width: D, height: D, position: "relative" }}>
+              <Svg width={D} height={D} viewBox="0 0 100 100" style={{ position: "absolute", top: 0, left: 0 }}>
+                <Circle cx="50" cy="50" r="48" stroke={GRID} strokeWidth={1.2} fill="none" />
+                <Line x1="2" y1="50" x2="98" y2="50" stroke={GRID} strokeWidth={0.6} />
+                <Line x1="50" y1="2" x2="50" y2="98" stroke={GRID} strokeWidth={0.6} />
+              </Svg>
+              {table.cols.slice(0, 4).map((col, i) => {
+                const c = cell(row, col);
+                const v = c?.q.kind === "numerico" && c.a?.numberValue != null ? fmtNumber(c.a.numberValue, c.q.decimals) : "";
+                const red = markFor(c?.a?.value) === "R";
+                return (
+                  <Text
+                    key={col}
+                    style={[{ position: "absolute", textAlign: "center", fontSize: 9 }, at[i]!, red ? { color: RED, fontFamily: "Helvetica-Bold" } : { fontFamily: "Helvetica-Bold" }]}
+                  >
+                    {v}
+                  </Text>
+                );
+              })}
+            </View>
+          </View>
+        ))}
+      </View>
+      <Text style={{ textAlign: "center", marginTop: 4 }}>
+        {t(`Espessura mínima encontrada: ${min == null ? "______" : fmtNumber(min, unit?.kind === "numerico" ? unit.decimals : 1)} ${unit?.kind === "numerico" ? unit.unit : ""}`)}
+      </Text>
+    </View>
+  );
+}
+
 function SectionTable({ table, answers }: { table: PrintedTable; answers: Map<string, Answer> }) {
+  if (table.layout === "quadrantes") return <QuadrantTable table={table} answers={answers} />;
   return (
     <View wrap={false} style={{ borderBottomWidth: 0.5, borderColor: GRID }}>
       <View style={[s.row, { borderBottomWidth: 0.5, borderColor: GRID }]}>

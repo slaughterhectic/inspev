@@ -1,4 +1,5 @@
 import { OsTimeline } from "@/components/OsTimeline";
+import { QuadrantDiagram } from "@/components/QuadrantDiagram";
 import { SignatureCapture, SignatureView } from "@/components/SignatureCapture";
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
@@ -7,6 +8,8 @@ import { ArrowLeft, Download, FileCheck2, Plus, Trash2 } from "lucide-react";
 import {
   CERTIFICATE_TYPE_LABELS,
   type CertificateType,
+  groupLayoutOf,
+  minReading,
   type LaudoMeasurement,
   type LaudoView,
   type UpsertOrdemServicoLaudo,
@@ -56,6 +59,8 @@ function groupMeasurements(measurements: LaudoMeasurement[]) {
       rows: [...new Set(ms.map((m) => m.rowLabel ?? ""))],
       cols: [...new Set(ms.map((m) => m.columnLabel ?? ""))],
       cellFor: (row: string, col: string) => ms.find((m) => (m.rowLabel ?? "") === row && (m.columnLabel ?? "") === col),
+      layout: groupLayoutOf(ms),
+      cells: ms,
     })),
   };
 }
@@ -306,6 +311,24 @@ function MeasurementsCard({ measurements }: { measurements: LaudoMeasurement[] }
         {groups.map((g) => (
           <div key={g.key}>
             <p className="mb-2 text-sm font-medium">{g.key}</p>
+            {g.layout === "quadrantes" ? (
+              <QuadrantDiagram
+                rows={g.rows}
+                cols={g.cols}
+                size={180}
+                unit={g.cells[0]?.unit}
+                minLabel={t("quadrants.min")}
+                min={minReading(g.cells.map((m) => m.value))}
+                cell={(row, col) => {
+                  const m = g.cellFor(row, col);
+                  return (
+                    <span className="rounded bg-background/90 px-1 text-sm font-semibold tabular-nums">
+                      {m?.value != null ? m.value.toFixed(m.decimals) : "—"}
+                    </span>
+                  );
+                }}
+              />
+            ) : (
             <div className="overflow-x-auto">
               <table className="w-full border-collapse text-sm">
                 <thead>
@@ -331,6 +354,7 @@ function MeasurementsCard({ measurements }: { measurements: LaudoMeasurement[] }
                 </tbody>
               </table>
             </div>
+            )}
           </div>
         ))}
       </CardContent>

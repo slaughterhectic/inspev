@@ -894,5 +894,11 @@
       "noRenavam": "RENAVAM not provided."
     },
     "manualTag": "typed"
+  },
+  "quadrants": {
+    "min": "Minimum thickness found",
+    "layout": "Layout",
+    "tabela": "Table",
+    "quadrantes": "Quadrant circles"
   }
 }

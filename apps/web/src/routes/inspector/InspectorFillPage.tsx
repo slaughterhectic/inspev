@@ -6,6 +6,8 @@ import { Camera, Check, CheckCheck, ChevronLeft, ChevronRight, Loader2, MessageS
 import {
   deriveNumericVerdict,
   formatLimitRange,
+  groupLayoutOf,
+  minReading,
   type AnswerValue,
   type ChecklistTemplate,
   type NewAnswer,
@@ -20,6 +22,7 @@ import { Segmented, type SegmentOption } from "@/components/ui/segmented";
 import { useToast } from "@/components/ui/toast";
 import { Portal } from "@/components/ui/portal";
 import { ExperimentalBadge } from "@/components/ExperimentalBadge";
+import { QuadrantDiagram } from "@/components/QuadrantDiagram";
 import { cn } from "@/lib/utils";
 
 /**
@@ -70,6 +73,8 @@ function splitGroups(questions: Question[]) {
     rows: [...new Set(qs.map((q) => q.rowLabel ?? ""))],
     cols: [...new Set(qs.map((q) => q.columnLabel ?? ""))],
     cellFor: (row: string, col: string) => qs.find((q) => (q.rowLabel ?? "") === row && (q.columnLabel ?? "") === col),
+    layout: groupLayoutOf(qs),
+    cells: qs,
   }));
   return { flat, groups };
 }
@@ -462,6 +467,33 @@ export function InspectorFillPage() {
       {groups.map((g) => (
         <Card key={g.key} className="space-y-3 p-4">
           <p className="text-sm font-semibold">{g.key}</p>
+          {g.layout === "quadrantes" ? (
+            <QuadrantDiagram
+              rows={g.rows}
+              cols={g.cols}
+              unit={g.cells.find((q) => q.kind === "numerico")?.unit}
+              minLabel={t("quadrants.min")}
+              min={minReading(g.cells.map((q) => parseNum(answers[q.id]?.numberText)))}
+              cell={(row, col) => {
+                const q = g.cellFor(row, col);
+                if (!q || q.kind !== "numerico") return null;
+                const a = answers[q.id];
+                return (
+                  <input
+                    aria-label={`${row} — ${col}`}
+                    value={a?.numberText ?? ""}
+                    onChange={(e) => updateNumber(q, e.target.value)}
+                    inputMode="decimal"
+                    placeholder="—"
+                    className={cn(
+                      "h-9 w-16 rounded-md border bg-background px-1.5 text-center text-sm font-semibold tabular-nums shadow-sm focus:outline-none focus:ring-2 focus:ring-ring",
+                      a?.value ? cn(VERDICT_BORDER[a.value], VERDICT_TEXT[a.value]) : "border-input",
+                    )}
+                  />
+                );
+              }}
+            />
+          ) : (
           <div className="overflow-x-auto">
             <table className="w-full border-collapse text-sm">
               <thead>
@@ -507,6 +539,7 @@ export function InspectorFillPage() {
               </tbody>
             </table>
           </div>
+          )}
         </Card>
       ))}
 

@@ -49,7 +49,8 @@ const QUESTION_COLUMNS = `
   max,
   code,
   instrument_code as "instrumentCode",
-  item_code       as "itemCode"`;
+  item_code       as "itemCode",
+  group_layout    as "groupLayout"`;
 
 const STAGE_COLUMNS = `
   id,
@@ -126,12 +127,12 @@ async function insertStages(
       const [row] = await tx`
         insert into questions
           (template_id, stage_id, position, text, photo_slots, group_key, row_label, column_label,
-           kind, unit, decimals, min, max, code, instrument_code, item_code)
+           kind, unit, decimals, min, max, code, instrument_code, item_code, group_layout)
         values
           (${templateId}, ${stageRow.id}, ${position}, ${q.text}, ${JSON.stringify(q.photoSlots)}::jsonb,
            ${q.groupKey}, ${q.rowLabel}, ${q.columnLabel}, ${q.kind},
            ${num?.unit ?? null}, ${num?.decimals ?? null}, ${num?.min ?? null}, ${num?.max ?? null},
-           ${num?.code ?? null}, ${num?.instrumentCode ?? null}, ${q.itemCode ?? null})
+           ${num?.code ?? null}, ${num?.instrumentCode ?? null}, ${q.itemCode ?? null}, ${q.groupLayout ?? null})
         returning ${tx.unsafe(QUESTION_COLUMNS)}`;
       questions.push(parseQuestionRow(row));
       position += 1;
@@ -213,19 +214,19 @@ export async function updateTemplate(
               kind = ${q.kind}, unit = ${num?.unit ?? null}, decimals = ${num?.decimals ?? null},
               min = ${num?.min ?? null}, max = ${num?.max ?? null}, code = ${num?.code ?? null},
               instrument_code = ${num?.instrumentCode ?? null}, item_code = ${q.itemCode ?? null},
-              deleted_at = null
+              group_layout = ${q.groupLayout ?? null}, deleted_at = null
             where id = ${q.id}`;
           keptQuestions.add(q.id);
         } else {
           const [row] = await tx`
             insert into questions
               (template_id, stage_id, position, text, photo_slots, group_key, row_label, column_label,
-               kind, unit, decimals, min, max, code, instrument_code, item_code)
+               kind, unit, decimals, min, max, code, instrument_code, item_code, group_layout)
             values
               (${id}, ${stageId}, ${position}, ${q.text}, ${JSON.stringify(q.photoSlots)}::jsonb,
                ${q.groupKey}, ${q.rowLabel}, ${q.columnLabel}, ${q.kind},
                ${num?.unit ?? null}, ${num?.decimals ?? null}, ${num?.min ?? null}, ${num?.max ?? null},
-               ${num?.code ?? null}, ${num?.instrumentCode ?? null}, ${q.itemCode ?? null})
+               ${num?.code ?? null}, ${num?.instrumentCode ?? null}, ${q.itemCode ?? null}, ${q.groupLayout ?? null})
             returning id`;
           keptQuestions.add(row.id);
         }

@@ -18,6 +18,7 @@ import civSemiReboque from "./forms/civ-semi-reboque";
 import formTec12 from "./forms/form-tec-12-rtq-car";
 import sumobColetivo from "./forms/sumob-coletivo";
 import gerdauTratorCaminhao from "./forms/gerdau-trator-caminhao";
+import formTec0196iGrade from "./forms/form-tec-019-6i-grade";
 
 export type { LibraryTemplate } from "./dsl";
 
@@ -36,6 +37,7 @@ export const LIBRARY: LibraryTemplate[] = [
   formTec12,
   sumobColetivo,
   gerdauTratorCaminhao,
+  formTec0196iGrade,
 ];
 
 export function findLibraryTemplate(key: string): LibraryTemplate | undefined {

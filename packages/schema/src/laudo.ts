@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { Id, Timestamp } from "./common";
 import { isValidCpfCnpj } from "./document";
-import { AnswerValue } from "./checklist";
+import { AnswerValue, GroupLayout } from "./checklist";
 import { OrdemServicoSummary } from "./ordem-servico";
 import { ChecklistResponse } from "./response";
 import { Certificate } from "./certificate";
@@ -133,6 +133,8 @@ export const LaudoMeasurement = z.object({
   groupKey: z.string().nullable(),
   rowLabel: z.string().nullable(),
   columnLabel: z.string().nullable(),
+  /** How the measurement's group is drawn; optional so stored snapshots parse. */
+  groupLayout: GroupLayout.nullable().optional().default(null),
   value: z.number().nullable(),
   verdict: AnswerValue.nullable(),
   note: z.string().nullable(),

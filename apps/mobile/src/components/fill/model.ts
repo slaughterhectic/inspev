@@ -1,6 +1,8 @@
 import {
   deriveNumericVerdict,
+  groupLayoutOf,
   type AnswerValue,
+  type GroupLayout,
   type ChecklistTemplate,
   type NumericQuestion,
   type Question,
@@ -85,7 +87,13 @@ export function groupStages(template: ChecklistTemplate): StageGroup[] {
   return groups.filter((g) => g.questions.length > 0);
 }
 
-export type QuestionTable = { key: string; rows: string[]; cols: string[]; cells: Map<string, Question> };
+export type QuestionTable = {
+  key: string;
+  rows: string[];
+  cols: string[];
+  cells: Map<string, Question>;
+  layout: GroupLayout;
+};
 
 export function tablesForStage(questions: Question[]): QuestionTable[] {
   const groups = new Map<string, Question[]>();
@@ -101,6 +109,7 @@ export function tablesForStage(questions: Question[]): QuestionTable[] {
       rows: [...new Set(qs.map((q) => q.rowLabel ?? ""))],
       cols: [...new Set(qs.map((q) => q.columnLabel ?? ""))],
       cells,
+      layout: groupLayoutOf(qs),
     };
   });
 }

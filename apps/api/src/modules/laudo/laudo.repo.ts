@@ -160,7 +160,7 @@ export async function findNumericQuestionsLive(
     select
       id as "questionId", code, text as label, unit, decimals, min, max,
       instrument_code as "instrumentCode", group_key as "groupKey",
-      row_label as "rowLabel", column_label as "columnLabel"
+      row_label as "rowLabel", column_label as "columnLabel", group_layout as "groupLayout"
     from questions
     where template_id = ${templateId} and kind = 'numerico'
     order by position asc`;
@@ -185,6 +185,7 @@ export function numericQuestionSpecsFromTemplate(
       groupKey: q.groupKey,
       rowLabel: q.rowLabel,
       columnLabel: q.columnLabel,
+      groupLayout: q.groupLayout ?? null,
     }));
 }
 

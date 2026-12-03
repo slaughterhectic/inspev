@@ -894,5 +894,11 @@
       "noRenavam": "RENAVAM não informado."
     },
     "manualTag": "digitado"
+  },
+  "quadrants": {
+    "min": "Espessura mínima encontrada",
+    "layout": "Desenho",
+    "tabela": "Tabela",
+    "quadrantes": "Círculos com quadrantes"
   }
 }

@@ -28,6 +28,8 @@ import {
   SERVICE_TYPE_LABELS,
   type ChecklistTemplate,
   type GroupGeneratorInput,
+  type GroupLayout,
+  QUADRANTES,
   type QuestionKind,
 } from "@inspev/schema";
 import { createChecklist, getChecklist, getChecklistUsage, updateChecklist } from "@/lib/api";
@@ -56,6 +58,8 @@ interface QuestionDraft {
   groupKey: string;
   rowLabel: string;
   columnLabel: string;
+  /** How the group is drawn; null = table. Kept so an edit doesn't reset it. */
+  groupLayout: GroupLayout | null;
   // Numeric-only (meaningful when kind === "numerico"). Kept as strings so the
   // inputs stay controlled; parsed on submit.
   unit: string;
@@ -82,6 +86,7 @@ const emptyQuestion = (): QuestionDraft => ({
   groupKey: "",
   rowLabel: "",
   columnLabel: "",
+  groupLayout: null,
   unit: "",
   decimals: "0",
   min: "",
@@ -107,6 +112,7 @@ type QuestionLike = {
   groupKey: string | null;
   rowLabel: string | null;
   columnLabel: string | null;
+  groupLayout?: GroupLayout | null;
   unit?: string;
   decimals?: number;
   min?: number | null;
@@ -127,6 +133,7 @@ function questionLikeToDraft(q: QuestionLike): QuestionDraft {
     groupKey: q.groupKey ?? "",
     rowLabel: q.rowLabel ?? "",
     columnLabel: q.columnLabel ?? "",
+    groupLayout: q.groupLayout ?? null,
     ...(q.kind === "numerico"
       ? {
           unit: q.unit ?? "",
@@ -175,6 +182,7 @@ function draftToNewQuestion(q: QuestionDraft) {
     groupKey: q.groupKey.trim() || null,
     rowLabel: q.rowLabel.trim() || null,
     columnLabel: q.columnLabel.trim() || null,
+    groupLayout: q.groupKey.trim() ? q.groupLayout : null,
   };
   if (q.kind === "numerico") {
     return {
@@ -877,6 +885,7 @@ function GroupGeneratorModal({
   const [min, setMin] = useState("1.6");
   const [max, setMax] = useState("");
   const [codeTemplate, setCodeTemplate] = useState("pneu.sulco.{row}.{col}");
+  const [layout, setLayout] = useState<GroupLayout>("tabela");
   const [error, setError] = useState<string | null>(null);
   const { t } = useTranslation();
   const kindLabels = useKindLabels();
@@ -898,6 +907,7 @@ function GroupGeneratorModal({
       columnLabels: cols,
       textTemplate: textTemplate.trim(),
       kind,
+      layout,
       ...(kind === "numerico"
         ? {
             unit: unit.trim(),
@@ -939,6 +949,36 @@ function GroupGeneratorModal({
           <Label>{t("checklistEditor.groupModal.itemTextLabel")}</Label>
           <Input value={textTemplate} onChange={(e) => setTextTemplate(e.target.value)} placeholder="Sulco — {row} {col}" />
           <p className="text-xs text-muted-foreground">{t("checklistEditor.groupModal.itemTextHint", { row: "{row}", col: "{col}" })}</p>
+        </div>
+
+        <div className="space-y-2">
+          <Label>{t("quadrants.layout")}</Label>
+          <div className="flex flex-wrap rounded-lg border border-border p-0.5 gap-0.5">
+            {(["tabela", "quadrantes"] as const).map((l) => (
+              <button
+                key={l}
+                type="button"
+                onClick={() => {
+                  setLayout(l);
+                  if (l === "quadrantes") {
+                    // a circle per row, one reading per quadrant
+                    setKind("numerico");
+                    setColumnLabels(QUADRANTES.join(", "));
+                    setRowLabels("Dianteira, Traseira");
+                    setTextTemplate("Espessura — {row} ({col})");
+                    setCodeTemplate("espessura.{row}.{col}");
+                    setMin("");
+                  }
+                }}
+                className={cn(
+                  "rounded-md px-2.5 py-1 text-xs font-medium transition-colors",
+                  layout === l ? "bg-primary/12 text-primary" : "text-muted-foreground hover:bg-accent",
+                )}
+              >
+                {t(`quadrants.${l}`)}
+              </button>
+            ))}
+          </div>
         </div>
 
         <div className="flex flex-wrap rounded-lg border border-border p-0.5 gap-0.5">
